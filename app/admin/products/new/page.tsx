@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireAdminPage } from '@/lib/admin-auth';
 import { loadCategories } from '@/lib/categories';
+import { loadKinds } from '@/lib/kinds';
 import { loadSettings } from '@/lib/settings';
 import ProductForm from '@/components/admin/ProductForm';
 
@@ -12,8 +13,9 @@ export default async function AdminNewProductPage({
   searchParams?: { cat?: string };
 }) {
   await requireAdminPage();
-  const [categories, settings] = await Promise.all([
+  const [categories, kinds, settings] = await Promise.all([
     loadCategories(true),
+    loadKinds(true),
     loadSettings(),
   ]);
   const categoryOptions = categories
@@ -39,6 +41,7 @@ export default async function AdminNewProductPage({
       <ProductForm
         mode="create"
         categories={categoryOptions}
+        kinds={kinds}
         initialCat={searchParams?.cat?.toLowerCase().trim()}
         ringSizes={settings.ringSizes}
       />

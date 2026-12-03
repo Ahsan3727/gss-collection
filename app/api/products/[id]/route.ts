@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { connectDB } from '@/lib/db';
 import { ensureCategories } from '@/lib/categories';
+import { withDealInfo } from '@/lib/deals';
+import { loadKinds, withKindInfo } from '@/lib/kinds';
+import { inferKindSlug } from '@/lib/kinds-shared';
 import { Category } from '@/lib/models/Category';
 import { Product } from '@/lib/models/Product';
 import { getAdminSession, requireAdminApi } from '@/lib/admin-auth';
@@ -14,6 +17,7 @@ import {
 } from '@/lib/product-write';
 import { parseJsonBody } from '@/lib/http';
 import { clientIpFromRequest } from '@/lib/ratelimit';
+import type { ProductRecord } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +37,9 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
       }
     }
 
-    return NextResponse.json({ product: JSON.parse(JSON.stringify(product)) });
+    const [withKinds] = await withKindInfo([JSON.parse(JSON.stringify(product)) as ProductRecord]);
+    const [enriched] = await withDealInfo([withKinds]);
+    return NextResponse.json({ product: enriched });
   } catch (err: unknown) {
     console.error('[Product GET Error]:', err);
     return NextResponse.json({ error: 'Failed to retrieve product' }, { status: 500 });
@@ -47,35 +53,50 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   try {
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
-    const parsed = parseProductWrite(bodyResult.data);
+
+    await connectDB();
+    await ensureCategories();
+    const [allKinds, product] = await Promise.all([
+      loadKinds(true),
+      Product.findOne(productLookup(params.id)),
+    ]);
+
+    if (!product) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+
+    const parsed = parseProductWrite(
+      bodyResult.data,
+      allKinds.map((k) => k.slug)
+    );
     if ('error' in parsed) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    await connectDB();
-    await ensureCategories();
+    const chosenKind = allKinds.find((k) => k.slug === parsed.data.kind);
+    const existingKind = inferKindSlug(product);
+    if (!chosenKind || (!chosenKind.active && parsed.data.kind !== existingKind)) {
+      return NextResponse.json(
+        { error: `Kind "${parsed.data.kind}" is hidden. Choose an active kind or keep "${existingKind}".` },
+        { status: 400 }
+      );
+    }
 
-      const categoryDoc = await Category.findOne({ slug: parsed.data.cat })
-        .select('targetType')
-        .lean();
-      if (!categoryDoc) {
-        return NextResponse.json(
-          { error: `Category "${parsed.data.cat}" does not exist. Create it in Categories first.` },
-          { status: 400 }
-        );
-      }
-      if (categoryDoc.targetType === 'page') {
-        return NextResponse.json(
-          { error: 'Cannot assign products to a CMS Page category. Select a product collection category.' },
-          { status: 400 }
-        );
-      }
-
-      const product = await Product.findOne(productLookup(params.id));
-
-      if (!product) {
-        return NextResponse.json({ error: 'Product not found' }, { status: 404 });
-      }
+    const categoryDoc = await Category.findOne({ slug: parsed.data.cat })
+      .select('targetType')
+      .lean();
+    if (!categoryDoc) {
+      return NextResponse.json(
+        { error: `Category "${parsed.data.cat}" does not exist. Create it in Categories first.` },
+        { status: 400 }
+      );
+    }
+    if (categoryDoc.targetType === 'page') {
+      return NextResponse.json(
+        { error: 'Cannot assign products to a CMS Page category. Select a product collection category.' },
+        { status: 400 }
+      );
+    }
 
       const handleTaken = await Product.findOne({
         _id: { $ne: product._id },
@@ -132,6 +153,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
       revalidateTag('products');
       revalidateTag('categories');
+      revalidateTag('deals');
       revalidateTag(`product:${previousHandle}`);
       revalidateTag(`product:${product.handle}`);
       revalidatePath('/');
@@ -175,6 +197,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
       revalidateTag('products');
       revalidateTag('categories');
+      revalidateTag('deals');
       revalidateTag(`product:${product.handle}`);
       revalidatePath('/');
       revalidatePath(`/collections/${product.cat}`);

@@ -183,6 +183,11 @@ export default function CartDrawer() {
                           ? 'Single piece'
                           : item.size}
                       </span>
+                      {item.isDeal && (
+                        <span className="inline-block mt-1 px-2 py-0.5 bg-ink text-white text-[10px] font-semibold uppercase tracking-wider">
+                          Daily Deal
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex justify-between items-center mt-2">
@@ -208,9 +213,16 @@ export default function CartDrawer() {
                         </button>
                       </div>
 
-                      <span className="font-semibold text-sm text-ink">
-                        {formatMoney(item.price * item.qty)}
-                      </span>
+                      <div className="text-right">
+                        <span className="font-semibold text-sm text-ink block">
+                          {formatMoney(item.price * item.qty)}
+                        </span>
+                        {item.isDeal && item.regularPrice && item.regularPrice > item.price && (
+                          <span className="text-xs text-ink-2 line-through block">
+                            {formatMoney(item.regularPrice * item.qty)}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

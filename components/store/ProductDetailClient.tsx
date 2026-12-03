@@ -5,11 +5,14 @@ import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import RingArt from './RingArt';
+import DailyCountdown from './DailyCountdown';
 import { STONES } from '@/lib/constants';
 import { formatMoney } from '@/lib/money';
 import { useCart } from '@/lib/cart-context';
-import { productStoneDelta, resolveVariantSelection } from '@/lib/pricing';
+import { productStoneDelta, resolveDealVariantSelection } from '@/lib/pricing';
 import { whatsappLink } from '@/lib/contact';
+import { formatDealBadge } from '@/lib/deals-shared';
+import { inferKindSlug, resolveKindInfo } from '@/lib/kinds-shared';
 import type { PageImage, ProductRecord, RingSizesConfig } from '@/lib/types';
 
 const SizeGuideModal = dynamic(() => import('./SizeGuideModal'), {
@@ -89,7 +92,7 @@ export default function ProductDetailClient({
   };
 
   // Uses the exact same pricing + stock resolver as POST /api/cart/validate and POST /api/orders.
-  const resolved = resolveVariantSelection(product, selectedStone, selectedSize);
+  const resolved = resolveDealVariantSelection(product, selectedStone, selectedSize);
   const delta = productStoneDelta(product, selectedStone);
 
   const isAvailablePrice = resolved.price !== null;
@@ -97,7 +100,11 @@ export default function ProductDetailClient({
   const currentStock = resolved.stock;
   const isOutOfStock = !isAvailablePrice || currentStock <= 0;
 
-  const isRing = product.kind === 'ring' || (!product.kind && product.cat !== 'gems');
+  const kindInfo = resolveKindInfo(product);
+  const kindSlug = inferKindSlug(product);
+  const isRingChart = kindInfo.sizeMode === 'ring-chart';
+  const isSizeSelectable = kindInfo.sizeMode === 'ring-chart' || kindInfo.sizeMode === 'list';
+  const isStone = kindSlug === 'stone';
   const photos = product.photos || [];
   const hasPhotos = photos.length > 0;
   const coverPhoto = hasPhotos ? photos[activePhotoIdx] || photos[0] : null;
@@ -127,6 +134,9 @@ export default function ProductDetailClient({
       stone: selectedStone,
       size: selectedSize,
       price: currentPrice,
+      ...(resolved.isDeal && resolved.regularPrice
+        ? { regularPrice: resolved.regularPrice, isDeal: true }
+        : {}),
       maxStock: currentStock,
       photo: coverPhoto || undefined,
       qty: 1,
@@ -297,16 +307,28 @@ export default function ProductDetailClient({
         {/* Product Details & Selection Panel */}
         <div className="flex flex-col min-w-0">
           <span className="text-xs uppercase tracking-[0.18em] text-ink-2 font-medium mb-1.5">
-            {product.kind === 'stone' || product.cat === 'gems'
-              ? 'Natural Untreated Mineral Specimen'
-              : product.kind === 'bracelet'
-              ? 'Natural Stone Bead Bracelet'
-              : 'Handcrafted 925 Sterling Silver Ring'}
+            {kindInfo.detailLabel || kindInfo.cardLabel}
           </span>
 
           <h1 className="font-display text-3xl md:text-5xl font-normal text-ink mb-4 leading-tight">
             {product.title}
           </h1>
+
+          {resolved.isDeal && product.dealInfo && (
+            <div className="mb-4 border border-ink bg-ground px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="bg-ink text-white px-2.5 py-0.5 font-semibold uppercase tracking-wider">
+                  {formatDealBadge(product.dealInfo)}
+                </span>
+                {product.dealInfo.remainingClaims !== undefined && (
+                  <span className="text-ink font-medium">
+                    {product.dealInfo.remainingClaims} left today
+                  </span>
+                )}
+              </div>
+              <DailyCountdown endsAt={product.dealInfo.endsAt} compact />
+            </div>
+          )}
 
           {/* Pricing & Stock Status */}
           <div className="flex flex-wrap items-baseline gap-3 mb-5">
@@ -393,9 +415,13 @@ export default function ProductDetailClient({
             <div>
               <div className="flex justify-between items-center mb-2.5">
                 <span className="text-xs uppercase tracking-wider font-semibold text-ink">
-                  {isRing ? 'Select US Ring Size' : 'Fit & Details'}
+                  {kindInfo.sizeMode === 'ring-chart'
+                    ? 'Select US Ring Size'
+                    : kindInfo.sizeMode === 'list'
+                      ? 'Select Size'
+                      : 'Fit & Details'}
                 </span>
-                {isRing && (
+                {isRingChart && (
                   <button
                     type="button"
                     onClick={() => setShowSizeModal(true)}
@@ -406,7 +432,7 @@ export default function ProductDetailClient({
                 )}
               </div>
 
-              {isRing ? (
+              {isSizeSelectable ? (
                 <div className="flex flex-wrap gap-2">
                   {sizesList.map((sz) => {
                     const isSelected = selectedSize === sz;
@@ -429,14 +455,16 @@ export default function ProductDetailClient({
                 </div>
               ) : (
                 <div className="text-xs bg-ground border border-line p-3.5 text-ink-2 space-y-1">
-                  {product.kind === 'stone' || product.cat === 'gems' ? (
+                  {kindInfo.detailNote ? (
+                    <p>{kindInfo.detailNote}</p>
+                  ) : !isStone ? (
+                    <p>Single standard size ({sizeText}).</p>
+                  ) : null}
+                  {isStone && (
                     <>
-                      <p>Type: Untreated natural mineral specimen (single piece)</p>
                       <p>Mohs hardness: {stoneDef.mohs.join(' – ')}</p>
                       {product.weight ? <p>Weight: {product.weight} g</p> : null}
                     </>
-                  ) : (
-                    <p>Adjustable durable cord designed to fit wrists comfortably (16 cm – 20 cm).</p>
                   )}
                 </div>
               )}
@@ -482,12 +510,10 @@ export default function ProductDetailClient({
               <span className="text-ink font-bold" aria-hidden="true">✓</span>
               <div>
                 <span className="font-semibold text-ink block">
-                  {product.kind === 'stone' || product.cat === 'gems'
-                    ? 'Authentic Untreated Stone'
-                    : 'Guaranteed 925 Silver'}
+                  {isStone ? 'Authentic Untreated Stone' : 'Guaranteed 925 Silver'}
                 </span>
                 <span>
-                  {product.kind === 'stone' || product.cat === 'gems'
+                  {isStone
                     ? 'Sourced directly and verified untreated'
                     : 'Pure hallmarked precious sterling metal'}
                 </span>
@@ -526,13 +552,15 @@ export default function ProductDetailClient({
         </div>
       )}
 
-      <SizeGuideModal
-        open={showSizeModal}
-        onOpenChange={setShowSizeModal}
-        ringSizes={ringSizes}
-        guideImages={sizeGuideImages}
-        defaultAudience={product.cat === 'gents' || product.aud === 'men' ? 'gents' : 'ladies'}
-      />
+      {isRingChart && (
+        <SizeGuideModal
+          open={showSizeModal}
+          onOpenChange={setShowSizeModal}
+          ringSizes={ringSizes}
+          guideImages={sizeGuideImages}
+          defaultAudience={product.cat === 'gents' || product.aud === 'men' ? 'gents' : 'ladies'}
+        />
+      )}
     </>
   );
 }

@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import ProductGrid from '@/components/store/ProductGrid';
+import DailyDealShowcase from '@/components/store/DailyDealShowcase';
 import { getHomeCategoryShowcases } from '@/lib/catalogue';
+import { getActiveDailyDeal } from '@/lib/deals';
 import { formatMoney } from '@/lib/money';
 import { getStoreSettings } from '@/lib/settings';
 import { DEFAULT_HERO, type HomeCategoryShowcase } from '@/lib/types';
 
-export const revalidate = 300;
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
@@ -19,8 +21,9 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [settings, showcasesResult] = await Promise.all([
+  const [settings, activeDeal, showcasesResult] = await Promise.all([
     getStoreSettings(),
+    getActiveDailyDeal(),
     getHomeCategoryShowcases()
       .then((data) => ({ data, error: false as const }))
       .catch((err) => {
@@ -124,6 +127,9 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Daily Deal Showcase */}
+      {activeDeal && <DailyDealShowcase deal={activeDeal} />}
 
       {/* Per-Category 3-Piece Rows + 4-Photo Collage More+ Tiles */}
       <div className="max-w-site mx-auto px-4 md:px-6 pt-6 md:pt-10 divide-y divide-line">

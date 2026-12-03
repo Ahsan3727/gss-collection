@@ -1,10 +1,22 @@
 import { z } from 'zod';
+import { DEAL_DISCOUNT_TYPES, DEAL_MODES } from '@/lib/deals-shared';
+import { DEFAULT_KIND_SLUGS, KIND_SIZE_MODES } from '@/lib/kinds-shared';
+
+export type {
+  ActiveDailyDeal,
+  DealBadgeInfo,
+  DealDiscountType,
+  DealMode,
+  DealRecord,
+  DealStatus,
+} from '@/lib/deals-shared';
+export type { KindOption, KindRecord, KindSizeMode, ProductKindInfo } from '@/lib/kinds-shared';
 
 export const DEFAULT_CATEGORY_SLUGS = ['ladies', 'gents', 'gems'] as const;
 export const PRODUCT_CATEGORIES = DEFAULT_CATEGORY_SLUGS;
 export const CATEGORY_TARGET_TYPES = ['collection', 'page'] as const;
-export const PRODUCT_KINDS = ['ring', 'bracelet', 'stone'] as const;
-export const HOME_KIND_FILTERS = ['all', 'ring', 'bracelet', 'stone'] as const;
+export const PRODUCT_KINDS = DEFAULT_KIND_SLUGS;
+export const HOME_KIND_FILTERS = ['all', ...DEFAULT_KIND_SLUGS] as const;
 export const PRODUCT_STATUSES = ['active', 'draft', 'archived'] as const;
 export const PAY_METHODS = ['cod', 'bank'] as const;
 export const PAY_STATUSES = ['pending', 'paid', 'refunded'] as const;
@@ -19,8 +31,8 @@ export const DISCOUNT_TYPES = ['pct', 'fixed', 'ship'] as const;
 
 export type ProductCategory = string;
 export type CategoryTargetType = (typeof CATEGORY_TARGET_TYPES)[number];
-export type ProductKind = (typeof PRODUCT_KINDS)[number];
-export type HomeKindFilter = (typeof HOME_KIND_FILTERS)[number];
+export type ProductKind = string;
+export type HomeKindFilter = string;
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 export type PayMethod = (typeof PAY_METHODS)[number];
 export type PayStatus = (typeof PAY_STATUSES)[number];
@@ -38,6 +50,29 @@ export const ProductVariantSchema = z.object({
 
 export type ProductVariant = z.infer<typeof ProductVariantSchema>;
 
+export const ProductKindInfoSchema = z.object({
+  name: z.string(),
+  cardLabel: z.string(),
+  detailLabel: z.string(),
+  detailNote: z.string(),
+  sizeMode: z.enum(KIND_SIZE_MODES),
+});
+
+export const DealBadgeInfoSchema = z.object({
+  dealId: z.string(),
+  title: z.string(),
+  badgeLabel: z.string(),
+  discountType: z.enum(DEAL_DISCOUNT_TYPES),
+  discountValue: z.number(),
+  endsAt: z.string(),
+  mode: z.enum(DEAL_MODES),
+  maxClaims: z.number(),
+  claimedQty: z.number(),
+  remainingClaims: z.number().optional(),
+  allowPromoStacking: z.boolean(),
+  showInAnnouncement: z.boolean(),
+});
+
 export const ProductRecordSchema = z.object({
   _id: z.string().optional(),
   id: z.string(),
@@ -47,7 +82,9 @@ export const ProductRecordSchema = z.object({
   family: z.string().optional(),
   band: z.string().optional(),
   cat: z.string().min(1),
-  kind: z.enum(PRODUCT_KINDS).optional(),
+  kind: z.string().optional(),
+  kindInfo: ProductKindInfoSchema.optional(),
+  dealInfo: DealBadgeInfoSchema.optional(),
   aud: z.enum(['women', 'men', 'unisex']).optional(),
   stones: z.array(z.string()),
   base: z.number(),
@@ -75,6 +112,8 @@ export const CartItemSchema = z.object({
   stone: z.string().min(1),
   size: z.string().min(1),
   price: z.number().nonnegative(),
+  regularPrice: z.number().nonnegative().optional(),
+  isDeal: z.boolean().optional(),
   photo: z.string().optional(),
   qty: z.number().int().min(1).max(10),
   maxStock: z.number().int().nonnegative().optional(),

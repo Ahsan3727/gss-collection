@@ -5,9 +5,12 @@ import { connectDB } from '@/lib/db';
 import { Order } from '@/lib/models/Order';
 import { Product } from '@/lib/models/Product';
 import { Discount } from '@/lib/models/Discount';
+import { DailyDeal } from '@/lib/models/DailyDeal';
 import { getNextOrderNumber } from '@/lib/models/Counter';
+import { getActiveDailyDealLive } from '@/lib/deals';
+import { applyDealPrice, pktDateKey } from '@/lib/deals-shared';
 import { loadSettings } from '@/lib/settings';
-import { computeDiscount, resolveShippingOption } from '@/lib/pricing';
+import { computeCartPromoDiscount, resolveShippingOption } from '@/lib/pricing';
 import { resolveStockSource, takeStock, rollbackStock, type StockTaken } from '@/lib/stock';
 import { CreateOrderInputSchema } from '@/lib/schemas';
 import { normalizeWhatsAppNumber } from '@/lib/contact';
@@ -18,6 +21,7 @@ import { parseJsonBody } from '@/lib/http';
 export async function POST(req: Request) {
   const taken: StockTaken[] = [];
   let reservedDiscountId: unknown = null;
+  let reservedDeal: { id: unknown; qty: number } | null = null;
   let requestedIdempotencyKey: string | undefined;
 
   try {
@@ -85,8 +89,10 @@ export async function POST(req: Request) {
       )
     );
 
-    const [settings, candidateProducts] = await Promise.all([
+    const now = new Date();
+    const [settings, activeDeal, candidateProducts] = await Promise.all([
       loadSettings(),
+      getActiveDailyDealLive(now).catch(() => null),
       Product.find({
         status: 'active',
         $or: [{ id: { $in: productIdentifiers } }, { handle: { $in: productIdentifiers } }],
@@ -100,6 +106,9 @@ export async function POST(req: Request) {
     }
 
     let subtotal = 0;
+    let dealItemsSubtotal = 0;
+    let dealSavings = 0;
+    let dealQtyRequested = 0;
     const verifiedItems = [];
     const affectedHandles = new Set<string>();
 
@@ -109,6 +118,12 @@ export async function POST(req: Request) {
         await Discount.updateOne({ _id: reservedDiscountId, uses: { $gt: 0 } }, { $inc: { uses: -1 } }).catch(
           () => undefined
         );
+      }
+      if (reservedDeal) {
+        await DailyDeal.updateOne(
+          { _id: reservedDeal.id, claimedQty: { $gte: reservedDeal.qty } },
+          { $inc: { claimedQty: -reservedDeal.qty } }
+        ).catch(() => undefined);
       }
       return NextResponse.json({ error: message }, { status });
     };
@@ -130,7 +145,39 @@ export async function POST(req: Request) {
         );
       }
 
-      const { sku, unitPrice } = source;
+      const matchesDeal = Boolean(
+        activeDeal && (p.id === activeDeal.product.id || p.handle === activeDeal.product.handle)
+      );
+      if (
+        matchesDeal &&
+        activeDeal &&
+        activeDeal.remainingClaims !== undefined &&
+        dealQtyRequested + item.qty > activeDeal.remainingClaims
+      ) {
+        return abortOrder(
+          `Only ${activeDeal.remainingClaims} unit(s) remain at today's Daily Deal price for "${p.title}".`,
+          409
+        );
+      }
+
+      const { sku, unitPrice: regularPrice } = source;
+      let effectivePrice = regularPrice;
+      let originalPrice: number | undefined;
+      let itemDealId: string | undefined;
+      let itemDealTitle: string | undefined;
+
+      if (matchesDeal && activeDeal) {
+        const discounted = applyDealPrice(regularPrice, p.compareAt, activeDeal.info);
+        if (discounted.savings > 0) {
+          effectivePrice = discounted.price;
+          originalPrice = regularPrice;
+          itemDealId = activeDeal.info.dealId;
+          itemDealTitle = activeDeal.info.title;
+          dealQtyRequested += item.qty;
+          dealItemsSubtotal += effectivePrice * item.qty;
+          dealSavings += discounted.savings * item.qty;
+        }
+      }
 
       if (source.stock < item.qty) {
         return abortOrder(
@@ -148,7 +195,7 @@ export async function POST(req: Request) {
       taken.push({ dbId: p._id, mode: source.mode, stone, size, qty: item.qty });
       affectedHandles.add(p.handle);
 
-      subtotal += unitPrice * item.qty;
+      subtotal += effectivePrice * item.qty;
       verifiedItems.push({
         productId: p.id,
         sku,
@@ -157,9 +204,44 @@ export async function POST(req: Request) {
         stone,
         size,
         qty: item.qty,
-        price: unitPrice,
+        price: effectivePrice,
+        ...(originalPrice ? { originalPrice, dealId: itemDealId, dealTitle: itemDealTitle } : {}),
         photo: p.photos?.[0] || '',
       });
+    }
+
+    if (activeDeal && dealQtyRequested > 0) {
+      const todayKey = pktDateKey(now);
+      if (activeDeal.deal.mode === 'rotation') {
+        await DailyDeal.updateOne(
+          { _id: activeDeal.info.dealId, mode: 'rotation', claimedDateKey: { $ne: todayKey } },
+          { $set: { claimedQty: 0, claimedDateKey: todayKey } }
+        );
+      }
+
+      const dealFilter: Record<string, unknown> = {
+        _id: activeDeal.info.dealId,
+        active: true,
+        ...(activeDeal.deal.mode === 'scheduled'
+          ? { startsAt: { $lte: now }, endsAt: { $gt: now } }
+          : { claimedDateKey: todayKey }),
+      };
+      if (activeDeal.deal.maxClaims > 0) {
+        dealFilter.$expr = { $lte: [{ $add: ['$claimedQty', dealQtyRequested] }, '$maxClaims'] };
+      }
+
+      const claimedDeal = await DailyDeal.findOneAndUpdate(
+        dealFilter,
+        { $inc: { claimedQty: dealQtyRequested } },
+        { new: true }
+      );
+      if (!claimedDeal) {
+        return abortOrder(
+          "Today's Daily Deal offer just ended or reached its limit. Refresh checkout to review current pricing.",
+          409
+        );
+      }
+      reservedDeal = { id: claimedDeal._id, qty: dealQtyRequested };
     }
 
     const baseShipping = resolveShippingOption(settings, subtotal, address.country, shippingMethodId, false);
@@ -179,7 +261,13 @@ export async function POST(req: Request) {
         return abortOrder('Invalid or expired promotional code');
       }
 
-      const calc = computeDiscount(disc, subtotal, baseShipping.price);
+      const calc = computeCartPromoDiscount(
+        disc,
+        subtotal,
+        dealItemsSubtotal,
+        baseShipping.price,
+        Boolean(activeDeal?.info.allowPromoStacking)
+      );
       if (!calc.valid) {
         return abortOrder(calc.reason);
       }
@@ -220,6 +308,7 @@ export async function POST(req: Request) {
       orderNo,
       items: verifiedItems,
       subtotal,
+      dealSavings,
       discount: discountAmount,
       discountCode: appliedDiscountCode,
       shipping: finalShipping.price,
@@ -241,10 +330,14 @@ export async function POST(req: Request) {
       ],
       adminNotes: [],
       restocked: false,
+      dealRestored: false,
     });
 
     revalidateTag('products');
     revalidateTag('orders');
+    if (reservedDeal) {
+      revalidateTag('deals');
+    }
     affectedHandles.forEach((handle) => revalidateTag(`product:${handle}`));
 
     return NextResponse.json({
@@ -258,6 +351,12 @@ export async function POST(req: Request) {
       await Discount.updateOne({ _id: reservedDiscountId, uses: { $gt: 0 } }, { $inc: { uses: -1 } }).catch(
         () => undefined
       );
+    }
+    if (reservedDeal) {
+      await DailyDeal.updateOne(
+        { _id: reservedDeal.id, claimedQty: { $gte: reservedDeal.qty } },
+        { $inc: { claimedQty: -reservedDeal.qty } }
+      ).catch(() => undefined);
     }
 
     const mongoErr = err as { code?: number; keyPattern?: Record<string, unknown> };

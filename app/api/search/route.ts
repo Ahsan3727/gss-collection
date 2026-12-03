@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
+import { withDealInfo } from '@/lib/deals';
+import { withKindInfo } from '@/lib/kinds';
 import { Product } from '@/lib/models/Product';
 import { clientIpFromRequest, rateLimit, rateLimitExceededResponse } from '@/lib/ratelimit';
+import type { ProductRecord } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,10 +47,14 @@ export async function GET(req: Request) {
       .limit(16)
       .lean();
 
+    const serialized = JSON.parse(JSON.stringify(products)) as ProductRecord[];
+    const withKinds = await withKindInfo(serialized);
+    const results = await withDealInfo(withKinds);
+
     return NextResponse.json({
       query: q,
-      count: products.length,
-      results: JSON.parse(JSON.stringify(products)),
+      count: results.length,
+      results,
     });
   } catch (err: unknown) {
     console.error('[Search API Error]:', err);

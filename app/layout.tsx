@@ -7,6 +7,7 @@ import { StoreFooterShell, StoreHeaderShell } from '@/components/store/StoreShel
 import { CartProvider } from '@/lib/cart-context';
 import WebVitals from '@/components/store/WebVitals';
 import { getActiveCategories } from '@/lib/categories';
+import { getActiveDailyDeal } from '@/lib/deals';
 import { getStoreSettings } from '@/lib/settings';
 import { getSiteUrl } from '@/lib/env';
 import { formatDisplayPhone } from '@/lib/contact';
@@ -69,10 +70,19 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [settings, activeCategories] = await Promise.all([
+  const [settings, activeCategories, activeDeal] = await Promise.all([
     getStoreSettings(),
     getActiveCategories(),
+    getActiveDailyDeal(),
   ]);
+  const dealAnnouncement =
+    activeDeal && activeDeal.info.showInAnnouncement
+      ? `${activeDeal.info.badgeLabel}: Save ${activeDeal.discountPct}% on ${activeDeal.product.title} — Shop Today's Deal →`
+      : settings.announcements?.[0];
+  const dealAnnouncementHref =
+    activeDeal && activeDeal.info.showInAnnouncement
+      ? `/products/${activeDeal.product.handle}`
+      : undefined;
   const navCategories = activeCategories
     .filter((cat) => cat.showInNav)
     .map((cat) => ({
@@ -106,7 +116,11 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
         />
         <CartProvider>
-          <StoreHeaderShell announcement={settings.announcements?.[0]} categories={navCategories} />
+          <StoreHeaderShell
+            announcement={dealAnnouncement}
+            announcementHref={dealAnnouncementHref}
+            categories={navCategories}
+          />
           <main id="main-content" className="flex-1">
             {children}
           </main>

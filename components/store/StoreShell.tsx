@@ -6,16 +6,18 @@ import Header, { type NavCategoryItem } from '@/components/store/Header';
 
 export function StoreHeaderShell({
   announcement,
+  announcementHref,
   categories,
 }: {
   announcement?: string;
+  announcementHref?: string;
   categories?: NavCategoryItem[];
 }) {
   const pathname = usePathname();
   if (pathname.startsWith('/admin')) return null;
   return (
     <>
-      <AnnouncementBar text={announcement} />
+      <AnnouncementBar text={announcement} href={announcementHref} />
       <Header categories={categories} />
     </>
   );

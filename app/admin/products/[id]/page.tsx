@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { connectDB } from '@/lib/db';
 import { requireAdminPage } from '@/lib/admin-auth';
 import { loadCategories } from '@/lib/categories';
+import { loadKinds } from '@/lib/kinds';
+import { inferKindSlug } from '@/lib/kinds-shared';
 import { loadSettings } from '@/lib/settings';
 import { Product } from '@/lib/models/Product';
 import { productLookup, readDeltaMap } from '@/lib/product-write';
@@ -11,15 +13,15 @@ import type { ProductRecord, ProductVariant } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
-const KINDS = ['ring', 'bracelet', 'stone'];
 const STATUSES = ['active', 'draft', 'archived'];
 
 export default async function AdminEditProductPage({ params }: { params: { id: string } }) {
   await requireAdminPage();
   await connectDB();
-  const [product, categories, settings] = await Promise.all([
+  const [product, categories, kinds, settings] = await Promise.all([
     Product.findOne(productLookup(params.id)).lean() as Promise<ProductRecord | null>,
     loadCategories(true),
+    loadKinds(true),
     loadSettings(),
   ]);
 
@@ -42,7 +44,7 @@ export default async function AdminEditProductPage({ params }: { params: { id: s
     title: product.title || '',
     handle: product.handle || '',
     cat: (product.cat || categories[0]?.slug || 'ladies').toLowerCase(),
-    kind: product.kind && KINDS.includes(product.kind) ? product.kind : 'ring',
+    kind: inferKindSlug(product),
     desc: product.desc || '',
     base: product.base ? String(product.base) : '',
     compareAt: product.compareAt ? String(product.compareAt) : '',
@@ -89,6 +91,7 @@ export default async function AdminEditProductPage({ params }: { params: { id: s
             name: c.name,
             defaultKind: c.defaultKind,
           }))}
+        kinds={kinds}
         ringSizes={settings.ringSizes}
       />
     </div>

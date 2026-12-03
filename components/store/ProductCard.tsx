@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import RingArt from './RingArt';
+import { applyDealPrice, formatDealBadge, type DealBadgeInfo } from '@/lib/deals-shared';
+import { resolveKindInfo, type ProductKindInfo } from '@/lib/kinds-shared';
 import { formatMoney } from '@/lib/money';
 
 export interface ProductCardProps {
@@ -15,6 +17,8 @@ export interface ProductCardProps {
     status?: string;
     cat?: string;
     kind?: string;
+    kindInfo?: ProductKindInfo;
+    dealInfo?: DealBadgeInfo;
   };
 }
 
@@ -22,13 +26,19 @@ export default function ProductCard({ product }: ProductCardProps) {
   const primaryStone = product.stones?.[0] || 'garnet';
   const photoUrl = product.photos?.[0];
   const hasPhoto = Boolean(photoUrl && photoUrl.trim().length > 0);
-
-  let categoryLabel = '925 Sterling Silver';
-  if (product.kind === 'stone' || product.cat === 'gems') {
-    categoryLabel = 'Natural Gemstone · Untreated';
-  } else if (product.kind === 'bracelet') {
-    categoryLabel = 'Natural Stone Bracelet';
-  }
+  const categoryLabel = resolveKindInfo(product).cardLabel;
+  const dealEligible = Boolean(
+    product.dealInfo &&
+      (product.dealInfo.remainingClaims === undefined || product.dealInfo.remainingClaims > 0)
+  );
+  const dealPricing =
+    dealEligible && product.dealInfo
+      ? applyDealPrice(product.base, product.compareAt, product.dealInfo)
+      : null;
+  const displayPrice = dealPricing && dealPricing.savings > 0 ? dealPricing.price : product.base;
+  const displayCompareAt =
+    dealPricing && dealPricing.savings > 0 ? dealPricing.compareAt : product.compareAt;
+  const hasDealSavings = Boolean(dealPricing && dealPricing.savings > 0 && product.dealInfo);
 
   return (
     <article className="group flex flex-col">
@@ -50,10 +60,17 @@ export default function ProductCard({ product }: ProductCardProps) {
           </div>
         )}
 
-        {product.compareAt && product.compareAt > product.base && (
+        {hasDealSavings && product.dealInfo ? (
           <span className="absolute top-2 left-2 bg-ink text-white text-xs font-semibold uppercase tracking-wider px-2 py-0.5">
-            Sale
+            {formatDealBadge(product.dealInfo)}
           </span>
+        ) : (
+          displayCompareAt &&
+          displayCompareAt > displayPrice && (
+            <span className="absolute top-2 left-2 bg-ink text-white text-xs font-semibold uppercase tracking-wider px-2 py-0.5">
+              Sale
+            </span>
+          )
         )}
       </Link>
 
@@ -64,11 +81,11 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <div className="mt-1 flex items-baseline gap-2">
           <span className="text-sm font-semibold text-ink">
-            {formatMoney(product.base)}
+            {formatMoney(displayPrice)}
           </span>
-          {product.compareAt && product.compareAt > product.base && (
+          {displayCompareAt && displayCompareAt > displayPrice && (
             <span className="text-xs text-ink-2 line-through">
-              {formatMoney(product.compareAt)}
+              {formatMoney(displayCompareAt)}
             </span>
           )}
         </div>

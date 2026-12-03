@@ -1,12 +1,11 @@
 import mongoose from 'mongoose';
 import { STONES } from '@/lib/constants';
+import { DEFAULT_KIND_SLUGS } from '@/lib/kinds-shared';
+import type { ProductCategory, ProductKind, ProductStatus } from '@/lib/types';
 
-const KINDS = ['ring', 'bracelet', 'stone'] as const;
 const STATUSES = ['active', 'draft', 'archived'] as const;
 
-export type ProductCategory = string;
-export type ProductKind = (typeof KINDS)[number];
-export type ProductStatus = (typeof STATUSES)[number];
+export type { ProductCategory, ProductKind, ProductStatus };
 
 export interface ProductWriteInput {
   title: string;
@@ -81,7 +80,10 @@ function unique(values: string[]) {
   return Array.from(new Set(values));
 }
 
-export function parseProductWrite(body: unknown): { data: ProductWriteInput } | { error: string } {
+export function parseProductWrite(
+  body: unknown,
+  validKinds: readonly string[] = DEFAULT_KIND_SLUGS
+): { data: ProductWriteInput } | { error: string } {
   if (!body || typeof body !== 'object') {
     return { error: 'Product details are required.' };
   }
@@ -90,7 +92,7 @@ export function parseProductWrite(body: unknown): { data: ProductWriteInput } | 
   const title = String(input.title || '').trim();
   const handle = slugifyHandle(String(input.handle || title));
   const cat = slugifyHandle(String(input.cat || ''));
-  const kind = String(input.kind || '');
+  const kind = String(input.kind || '').trim().toLowerCase();
   const desc = String(input.desc ?? input.description ?? '').trim();
   const base = Number(input.base);
   const status = String(input.status || '');
@@ -107,7 +109,9 @@ export function parseProductWrite(body: unknown): { data: ProductWriteInput } | 
   if (!cat || !/^[a-z0-9-]+$/.test(cat)) {
     return { error: 'Select a valid category.' };
   }
-  if (!KINDS.includes(kind as ProductKind)) return { error: 'Kind must be ring, bracelet, or stone.' };
+  if (!kind || !validKinds.includes(kind)) {
+    return { error: `Kind must be one of: ${validKinds.join(', ')}.` };
+  }
   if (!desc) return { error: 'Description is required.' };
   if (!Number.isFinite(base) || base <= 0) return { error: 'Base price must be greater than zero.' };
   if (!stones.length) return { error: 'Select at least one stone.' };

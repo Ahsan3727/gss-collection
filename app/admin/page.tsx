@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { connectDB } from '@/lib/db';
 import { requireAdminPage } from '@/lib/admin-auth';
+import { getActiveDailyDeal } from '@/lib/deals';
 import { Order } from '@/lib/models/Order';
 import { Product } from '@/lib/models/Product';
 import { Message } from '@/lib/models/Message';
@@ -44,7 +45,7 @@ async function getDashboardStats() {
 
 export default async function AdminDashboardPage() {
   await requireAdminPage();
-  const stats = await getDashboardStats();
+  const [stats, activeDeal] = await Promise.all([getDashboardStats(), getActiveDailyDeal()]);
 
   return (
     <div className="max-w-site mx-auto px-4 md:px-6 py-10">
@@ -66,7 +67,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-12">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8">
         <div className="bg-ground border border-line p-6">
           <span className="text-xs uppercase tracking-wider text-ink-2 block mb-1">
             Total Revenue
@@ -99,6 +100,28 @@ export default async function AdminDashboardPage() {
             {stats.totalMessages}
           </span>
         </div>
+      </div>
+
+      {/* Daily Deal Quick Banner */}
+      <div className="border border-line bg-white p-4 mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div>
+          <span className="uppercase tracking-wider font-semibold text-ink mr-2">Daily Deal:</span>
+          {activeDeal ? (
+            <span className="text-ink-2">
+              <strong className="text-ink">{activeDeal.product.title}</strong> at{' '}
+              {formatMoney(activeDeal.dealBasePrice)} ({activeDeal.discountPct}% off ·{' '}
+              {activeDeal.info.claimedQty} claimed)
+            </span>
+          ) : (
+            <span className="text-ink-2">No Daily Deal live right now.</span>
+          )}
+        </div>
+        <Link
+          href="/admin/deals"
+          className="text-xs font-semibold uppercase tracking-wider text-ink underline hover:text-ink-2 min-h-[44px] inline-flex items-center"
+        >
+          Manage Daily Deals →
+        </Link>
       </div>
 
       {/* Recent Orders Table */}

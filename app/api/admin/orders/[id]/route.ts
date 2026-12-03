@@ -1,6 +1,9 @@
+import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { connectDB } from '@/lib/db';
+import { pktDateKey } from '@/lib/deals-shared';
+import { DailyDeal } from '@/lib/models/DailyDeal';
 import { Order, orderLookup } from '@/lib/models/Order';
 import { Product } from '@/lib/models/Product';
 import { requireAdminApi } from '@/lib/admin-auth';
@@ -89,6 +92,30 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
             at: new Date(),
             text: `Restocked ${restoredItems} of ${order.items.length} item(s); verify remaining deleted or edited variants manually.`,
           });
+        }
+      }
+
+      if (fulfil === 'cancelled' && !order.dealRestored) {
+        const restoreByDeal = new Map<string, number>();
+        for (const item of order.items) {
+          if (item.dealId && mongoose.Types.ObjectId.isValid(item.dealId)) {
+            restoreByDeal.set(item.dealId, (restoreByDeal.get(item.dealId) || 0) + item.qty);
+          }
+        }
+        if (restoreByDeal.size > 0) {
+          const orderDayKey = pktDateKey(order.createdAt ? new Date(order.createdAt) : new Date());
+          for (const [dealId, qtyToRestore] of Array.from(restoreByDeal.entries())) {
+            await DailyDeal.updateOne(
+              {
+                _id: dealId,
+                claimedQty: { $gte: qtyToRestore },
+                $or: [{ mode: 'scheduled' }, { mode: 'rotation', claimedDateKey: orderDayKey }],
+              },
+              { $inc: { claimedQty: -qtyToRestore } }
+            ).catch(() => undefined);
+          }
+          order.dealRestored = true;
+          revalidateTag('deals');
         }
       }
     }

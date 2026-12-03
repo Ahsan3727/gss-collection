@@ -6,6 +6,7 @@ import ProductDetailClient from '@/components/store/ProductDetailClient';
 import ProductGrid from '@/components/store/ProductGrid';
 import { getApprovedReviews, getProductByHandle, getRelatedProducts, getStaticPageBySlug } from '@/lib/catalogue';
 import { getCategoryBySlug } from '@/lib/categories';
+import { resolveKindInfo } from '@/lib/kinds-shared';
 import { getStoreSettings } from '@/lib/settings';
 import { getSiteUrl } from '@/lib/env';
 import { totalProductStock } from '@/lib/pricing';
@@ -65,13 +66,13 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const isRing = product.kind === 'ring' || (!product.kind && product.cat !== 'gems');
+  const showRingSizeGuide = resolveKindInfo(product).sizeMode === 'ring-chart';
   const [related, reviews, settings, category, sizeGuidePage] = await Promise.all([
     getRelatedProducts(product.cat, product.handle),
     getApprovedReviews(product.id || product.handle),
     getStoreSettings(),
     getCategoryBySlug(product.cat),
-    isRing ? getStaticPageBySlug('size-guide') : Promise.resolve(null),
+    showRingSizeGuide ? getStaticPageBySlug('size-guide') : Promise.resolve(null),
   ]);
   const categoryName =
     category?.name || product.cat.charAt(0).toUpperCase() + product.cat.slice(1);

@@ -7,13 +7,19 @@ import { STONES, SIZE_MM } from '@/lib/constants';
 import { formatMoney } from '@/lib/money';
 import { uploadAdminImage } from '@/lib/client-image';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
+import {
+  DEFAULT_KINDS,
+  formatSizeTokenLabel,
+  presetSizesForKind,
+  type KindOption,
+} from '@/lib/kinds-shared';
 import { DEFAULT_RING_SIZES, type RingSizesConfig } from '@/lib/types';
 
 // Do not import from '@/lib/product-write' here: it pulls mongoose into the browser bundle.
 // The rules below mirror parseProductWrite(), which stays the final authority on the server.
 
 type Category = string;
-type Kind = 'ring' | 'bracelet' | 'stone';
+type Kind = string;
 type Status = 'active' | 'draft' | 'archived';
 
 export interface ProductCategoryOption {
@@ -47,6 +53,8 @@ interface ProductFormProps {
   stoneDeltas?: Record<string, number>;
   /** Dynamic categories loaded from Admin Categories. */
   categories?: ProductCategoryOption[];
+  /** Dynamic product kinds loaded from Admin Kinds. */
+  kinds?: KindOption[];
   /** Optional initial category slug when launched via /admin/categories. */
   initialCat?: string;
   /** Admin-saved ring size presets for Ladies & Gents rings. */
@@ -59,12 +67,6 @@ const FALLBACK_CATEGORIES: ProductCategoryOption[] = [
   { slug: 'gems', name: 'Natural Gems & Bracelets', defaultKind: 'stone' },
 ];
 
-const KINDS: { value: Kind; label: string }[] = [
-  { value: 'ring', label: 'Ring' },
-  { value: 'bracelet', label: 'Bracelet' },
-  { value: 'stone', label: 'Loose stone' },
-];
-
 const STATUS_OPTIONS: { value: Status; label: string; hint: string }[] = [
   { value: 'draft', label: 'Draft', hint: 'Hidden from the shop.' },
   { value: 'active', label: 'Active', hint: 'Visible and can be ordered.' },
@@ -73,7 +75,6 @@ const STATUS_OPTIONS: { value: Status; label: string; hint: string }[] = [
 
 const RING_SIZES = Object.keys(SIZE_MM);
 const FALLBACK_RING_PRESET = ['5', '6', '7'];
-const FIXED_SIZE: Record<Exclude<Kind, 'ring'>, string> = { bracelet: 'adj', stone: 'one' };
 const KNOWN_STONES = Object.keys(STONES);
 
 const labelClass = 'block uppercase tracking-wider font-semibold text-ink mb-1';
@@ -84,19 +85,23 @@ const cardTitleClass = 'font-display text-xl font-normal text-ink mb-4 pb-2 bord
 
 function blankValues(
   categoryOptions: ProductCategoryOption[],
+  kindOptions: KindOption[],
   initialCat: string | undefined,
   presetSizesForCat: (catSlug: string) => string[]
 ): ProductFormValues {
   const matched =
     (initialCat && categoryOptions.find((c) => c.slug === initialCat)) || categoryOptions[0];
   const catSlug = matched?.slug || 'ladies';
-  const kind: Kind = matched?.defaultKind || 'ring';
-  const sizes = kind === 'ring' ? presetSizesForCat(catSlug) : [FIXED_SIZE[kind]];
+  const defaultKindOpt = matched?.defaultKind
+    ? kindOptions.find((k) => k.slug === matched.defaultKind)
+    : undefined;
+  const chosenKind = defaultKindOpt || kindOptions[0] || DEFAULT_KINDS[0];
+  const sizes = presetSizesForKind(chosenKind, presetSizesForCat(catSlug));
   return {
     title: '',
     handle: '',
     cat: catSlug,
-    kind,
+    kind: chosenKind.slug,
     desc: '',
     base: '',
     compareAt: '',
@@ -122,11 +127,7 @@ function stockKey(stone: string, size: string) {
   return `${stone}:${size}`;
 }
 
-function sizeLabel(size: string) {
-  if (size === 'adj') return 'Adjustable';
-  if (size === 'one') return 'Single';
-  return size;
-}
+const sizeLabel = formatSizeTokenLabel;
 
 function stoneName(stone: string) {
   return STONES[stone]?.name ?? stone.charAt(0).toUpperCase() + stone.slice(1);
@@ -148,6 +149,7 @@ export default function ProductForm({
   initial,
   stoneDeltas = {},
   categories,
+  kinds,
   initialCat,
   ringSizes,
 }: ProductFormProps) {
@@ -180,9 +182,25 @@ export default function ProductForm({
     return base;
   }, [categories, initial?.cat]);
 
+  const kindOptions = useMemo(() => {
+    const pool = kinds && kinds.length > 0 ? kinds : DEFAULT_KINDS;
+    const active = pool.filter((k) => k.active !== false);
+    const base = active.length > 0 ? active : pool;
+    if (initial?.kind && !base.some((k) => k.slug === initial.kind)) {
+      const inactiveMatch = pool.find((k) => k.slug === initial.kind);
+      return [
+        ...base,
+        inactiveMatch
+          ? { ...inactiveMatch, name: `${inactiveMatch.name} (hidden)` }
+          : { slug: initial.kind, name: initial.kind, sizeMode: 'fixed' as const, fixedSize: 'one' },
+      ];
+    }
+    return base;
+  }, [kinds, initial?.kind]);
+
   const initialValues = useMemo(
-    () => initial ?? blankValues(categoryOptions, initialCat, presetSizesForCat),
-    [initial, categoryOptions, initialCat, presetSizesForCat]
+    () => initial ?? blankValues(categoryOptions, kindOptions, initialCat, presetSizesForCat),
+    [initial, categoryOptions, kindOptions, initialCat, presetSizesForCat]
   );
 
   const [values, setValues] = useState<ProductFormValues>(initialValues);
@@ -239,18 +257,22 @@ export default function ProductForm({
     setValues((v) => {
       if (isEdit) return { ...v, cat: catSlug };
       const chosen = categoryOptions.find((c) => c.slug === catSlug);
-      const nextKind = chosen?.defaultKind ?? v.kind;
-      const nextSizes =
-        nextKind === 'ring' ? presetSizesForCat(catSlug) : [FIXED_SIZE[nextKind]];
-      return { ...v, cat: catSlug, kind: nextKind, sizes: nextSizes };
+      const nextKindSlug =
+        chosen?.defaultKind && kindOptions.some((k) => k.slug === chosen.defaultKind)
+          ? chosen.defaultKind
+          : v.kind;
+      const nextKindObj = kindOptions.find((k) => k.slug === nextKindSlug);
+      const nextSizes = presetSizesForKind(nextKindObj, presetSizesForCat(catSlug));
+      return { ...v, cat: catSlug, kind: nextKindSlug, sizes: nextSizes };
     });
   };
 
-  const changeKind = (kind: Kind) => {
+  const changeKind = (kindSlug: Kind) => {
     setValues((v) => {
-      if (v.kind === kind) return v;
-      const sizes = kind === 'ring' ? presetSizesForCat(v.cat) : [FIXED_SIZE[kind]];
-      return { ...v, kind, sizes };
+      if (v.kind === kindSlug) return v;
+      const nextKindObj = kindOptions.find((k) => k.slug === kindSlug);
+      const sizes = presetSizesForKind(nextKindObj, presetSizesForCat(v.cat));
+      return { ...v, kind: kindSlug, sizes };
     });
   };
 
@@ -762,18 +784,23 @@ export default function ProductForm({
                 </p>
               </div>
               <div>
-                <label htmlFor="pf-kind" className={labelClass}>
-                  Kind *
-                </label>
+                <div className="flex items-baseline justify-between gap-2 mb-1">
+                  <label htmlFor="pf-kind" className="block uppercase tracking-wider font-semibold text-ink">
+                    Kind *
+                  </label>
+                  <Link href="/admin/kinds" className="text-xs underline text-ink-2 hover:text-ink">
+                    Manage kinds
+                  </Link>
+                </div>
                 <select
                   id="pf-kind"
                   value={values.kind}
-                  onChange={(e) => changeKind(e.target.value as Kind)}
+                  onChange={(e) => changeKind(e.target.value)}
                   className={inputClass}
                 >
-                  {KINDS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
+                  {kindOptions.map((option) => (
+                    <option key={option.slug} value={option.slug}>
+                      {option.name}
                     </option>
                   ))}
                 </select>
@@ -878,56 +905,96 @@ export default function ProductForm({
           </section>
 
           {/* Sizes */}
-          <section className={cardClass}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4 pb-2 border-b border-line">
-              <h2 className="font-display text-xl font-normal text-ink">Sizes *</h2>
-              <Link href="/admin/pages" className="text-xs underline text-ink-2 hover:text-ink">
-                Edit Size Guide ↗
-              </Link>
-            </div>
-            {values.kind === 'ring' ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setValues((v) => ({ ...v, sizes: [...savedLadiesSizes] }))}
-                    className="px-3 min-h-[44px] border border-line bg-ground text-xs uppercase tracking-wider font-semibold text-ink hover:border-ink"
-                  >
-                    Use Ladies Sizes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setValues((v) => ({ ...v, sizes: [...savedGentsSizes] }))}
-                    className="px-3 min-h-[44px] border border-line bg-ground text-xs uppercase tracking-wider font-semibold text-ink hover:border-ink"
-                  >
-                    Use Gents Sizes
-                  </button>
+          {(() => {
+            const activeKind = kindOptions.find((k) => k.slug === values.kind);
+            const activeSizeMode =
+              activeKind?.sizeMode ?? (values.kind === 'ring' ? 'ring-chart' : 'fixed');
+            const listChoices = sortSizes(
+              Array.from(new Set([...(activeKind?.sizes || []), ...values.sizes])),
+              activeKind?.sizes || []
+            );
+
+            return (
+              <section className={cardClass}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4 pb-2 border-b border-line">
+                  <h2 className="font-display text-xl font-normal text-ink">Sizes *</h2>
+                  {activeSizeMode === 'ring-chart' && (
+                    <Link href="/admin/pages" className="text-xs underline text-ink-2 hover:text-ink">
+                      Edit Size Guide ↗
+                    </Link>
+                  )}
+                  {activeSizeMode === 'list' && (
+                    <Link href="/admin/kinds" className="text-xs underline text-ink-2 hover:text-ink">
+                      Edit Kind sizes ↗
+                    </Link>
+                  )}
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {sizeOptions.map((size) => {
-                    const selected = values.sizes.includes(size);
-                    return (
+                {activeSizeMode === 'ring-chart' ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
                       <button
-                        key={size}
                         type="button"
-                        onClick={() => toggleSize(size)}
-                        aria-pressed={selected}
-                        className={`min-w-[44px] min-h-[44px] px-2 flex items-center justify-center ${chipClass(selected)}`}
+                        onClick={() => setValues((v) => ({ ...v, sizes: [...savedLadiesSizes] }))}
+                        className="px-3 min-h-[44px] border border-line bg-ground text-xs uppercase tracking-wider font-semibold text-ink hover:border-ink"
                       >
-                        {size}
+                        Use Ladies Sizes
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <p className="text-ink-2">
-                {values.kind === 'bracelet'
-                  ? 'Bracelets are sold in one adjustable size.'
-                  : 'Loose stones are sold as a single piece.'}
-              </p>
-            )}
-          </section>
+                      <button
+                        type="button"
+                        onClick={() => setValues((v) => ({ ...v, sizes: [...savedGentsSizes] }))}
+                        className="px-3 min-h-[44px] border border-line bg-ground text-xs uppercase tracking-wider font-semibold text-ink hover:border-ink"
+                      >
+                        Use Gents Sizes
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {sizeOptions.map((size) => {
+                        const selected = values.sizes.includes(size);
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            onClick={() => toggleSize(size)}
+                            aria-pressed={selected}
+                            className={`min-w-[44px] min-h-[44px] px-2 flex items-center justify-center ${chipClass(selected)}`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : activeSizeMode === 'list' ? (
+                  <div className="flex flex-wrap gap-2">
+                    {listChoices.map((size) => {
+                      const selected = values.sizes.includes(size);
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          onClick={() => toggleSize(size)}
+                          aria-pressed={selected}
+                          className={`min-w-[44px] min-h-[44px] px-3 flex items-center justify-center ${chipClass(selected)}`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-ink-2">
+                    {values.kind === 'bracelet'
+                      ? 'Bracelet items are sold in one adjustable size.'
+                      : values.kind === 'stone'
+                        ? 'Loose stones are sold as a single piece.'
+                        : `${activeKind?.name || 'Item'} items are sold in one fixed size (${sizeLabel(
+                            activeKind?.fixedSize || values.sizes[0] || 'one'
+                          )}).`}
+                  </p>
+                )}
+              </section>
+            );
+          })()}
         </div>
       </div>
       <ConfirmDialog

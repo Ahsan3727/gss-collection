@@ -78,6 +78,7 @@ export async function PATCH(req: Request) {
     );
 
     revalidateTag('products');
+    revalidateTag('deals');
     revalidateTag(`product:${product.handle}`);
 
     return NextResponse.json({ success: true, updatedStock: newStock });

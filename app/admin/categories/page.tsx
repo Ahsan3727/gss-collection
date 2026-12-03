@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { connectDB } from '@/lib/db';
 import { requireAdminPage } from '@/lib/admin-auth';
 import { getCategoriesWithCounts } from '@/lib/categories';
+import { loadKinds } from '@/lib/kinds';
 import { Page } from '@/lib/models/Page';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
 import CategoriesClient from '@/components/admin/CategoriesClient';
@@ -11,8 +12,9 @@ export const dynamic = 'force-dynamic';
 export default async function AdminCategoriesPage() {
   await requireAdminPage();
   await connectDB();
-  const [categories, rawPages] = await Promise.all([
+  const [categories, kinds, rawPages] = await Promise.all([
     getCategoriesWithCounts(),
+    loadKinds(true),
     Page.find().sort({ title: 1 }).select('slug title').lean(),
   ]);
 
@@ -37,7 +39,11 @@ export default async function AdminCategoriesPage() {
         }
       />
 
-      <CategoriesClient initialCategories={categories} availablePages={availablePages} />
+      <CategoriesClient
+        initialCategories={categories}
+        availablePages={availablePages}
+        kinds={kinds}
+      />
     </div>
   );
 }

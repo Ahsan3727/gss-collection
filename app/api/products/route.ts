@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { connectDB } from '@/lib/db';
 import { ensureCategories } from '@/lib/categories';
+import { withDealInfo } from '@/lib/deals';
+import { loadKinds, withKindInfo } from '@/lib/kinds';
 import { Category } from '@/lib/models/Category';
 import { Product } from '@/lib/models/Product';
 import { requireAdminApi } from '@/lib/admin-auth';
@@ -9,6 +11,7 @@ import { logAdminAction } from '@/lib/models/AuditLog';
 import { buildProductDocument, parseProductWrite } from '@/lib/product-write';
 import { parseJsonBody } from '@/lib/http';
 import { clientIpFromRequest } from '@/lib/ratelimit';
+import type { ProductRecord } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,8 +58,12 @@ export async function GET(req: Request) {
         .lean(),
     ]);
 
+    const serialized = JSON.parse(JSON.stringify(products)) as ProductRecord[];
+    const withKinds = await withKindInfo(serialized);
+    const enriched = await withDealInfo(withKinds);
+
     return NextResponse.json({
-      products: JSON.parse(JSON.stringify(products)),
+      products: enriched,
       pagination: {
         page,
         limit,
@@ -77,13 +84,26 @@ export async function POST(req: Request) {
   try {
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
-    const parsed = parseProductWrite(bodyResult.data);
+
+    await connectDB();
+    await ensureCategories();
+    const allKinds = await loadKinds(true);
+
+    const parsed = parseProductWrite(
+      bodyResult.data,
+      allKinds.map((k) => k.slug)
+    );
     if ('error' in parsed) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    await connectDB();
-    await ensureCategories();
+    const chosenKind = allKinds.find((k) => k.slug === parsed.data.kind);
+    if (!chosenKind || !chosenKind.active) {
+      return NextResponse.json(
+        { error: `Kind "${parsed.data.kind}" is hidden. Choose an active kind or reactivate it first.` },
+        { status: 400 }
+      );
+    }
 
       const categoryDoc = await Category.findOne({ slug: parsed.data.cat })
         .select('targetType')

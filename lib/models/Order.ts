@@ -9,6 +9,9 @@ export interface IOrderItem {
   size: string;
   qty: number;
   price: number;
+  originalPrice?: number;
+  dealId?: string;
+  dealTitle?: string;
   photo?: string;
 }
 
@@ -16,6 +19,7 @@ export interface IOrder extends Document {
   orderNo: string;
   items: IOrderItem[];
   subtotal: number;
+  dealSavings?: number;
   discount: number;
   discountCode?: string;
   shipping: number;
@@ -41,6 +45,7 @@ export interface IOrder extends Document {
   timeline: { at: Date; text: string }[];
   adminNotes: { at: Date; text: string }[];
   restocked: boolean;
+  dealRestored?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -58,10 +63,14 @@ const OrderSchema = new Schema<IOrder>(
         size: { type: String, required: true },
         qty: { type: Number, required: true, min: 1 },
         price: { type: Number, required: true },
+        originalPrice: { type: Number },
+        dealId: { type: String },
+        dealTitle: { type: String },
         photo: { type: String },
       },
     ],
     subtotal: { type: Number, required: true },
+    dealSavings: { type: Number, default: 0 },
     discount: { type: Number, default: 0 },
     discountCode: { type: String },
     shipping: { type: Number, default: 0 },
@@ -108,6 +117,7 @@ const OrderSchema = new Schema<IOrder>(
       },
     ],
     restocked: { type: Boolean, default: false },
+    dealRestored: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

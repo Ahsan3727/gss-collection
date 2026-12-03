@@ -15,6 +15,8 @@ export interface ValidatedLineInput {
   stone: string;
   size: string;
   price: number;
+  regularPrice?: number;
+  isDeal?: boolean;
   qty: number;
   maxStock?: number;
   photo?: string;
@@ -169,12 +171,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           changed = true;
           messages.push(`Quantity adjusted for "${match.title}" due to available stock`);
         }
+        if (Boolean(match.isDeal) !== Boolean(old.isDeal)) {
+          changed = true;
+        }
         next.push({
           ...old,
           productId: match.productId,
           handle: match.handle,
           title: match.title,
           price: match.price,
+          regularPrice: match.regularPrice,
+          isDeal: Boolean(match.isDeal),
           qty: match.qty,
           maxStock: match.maxStock,
           photo: match.photo || old.photo,

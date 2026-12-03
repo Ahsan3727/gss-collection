@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import { CATEGORY_LIMITS, slugifyCategory } from '@/lib/category-write';
+import { DEFAULT_KINDS, type KindOption } from '@/lib/kinds-shared';
 import {
   getCategoryHref,
   type CategoryRecord,
@@ -47,19 +48,6 @@ const BLANK: FormValues = {
   active: true,
 };
 
-const KIND_OPTIONS: { value: ProductKind; label: string }[] = [
-  { value: 'ring', label: 'Ring' },
-  { value: 'bracelet', label: 'Bracelet' },
-  { value: 'stone', label: 'Loose stone' },
-];
-
-const HOME_FILTER_OPTIONS: { value: HomeKindFilter; label: string }[] = [
-  { value: 'all', label: 'All items in category' },
-  { value: 'ring', label: 'Rings only' },
-  { value: 'bracelet', label: 'Bracelets only' },
-  { value: 'stone', label: 'Loose stones only' },
-];
-
 const labelClass = 'block uppercase tracking-wider font-semibold text-ink mb-1';
 const inputClass =
   'w-full min-w-0 px-3 py-2 min-h-[44px] border border-line text-base md:text-sm bg-white focus:outline-none focus:border-ink';
@@ -90,10 +78,15 @@ function sortCategories(list: CategoryRecord[]): CategoryRecord[] {
 export default function CategoriesClient({
   initialCategories,
   availablePages = [],
+  kinds = DEFAULT_KINDS,
 }: {
   initialCategories: CategoryRecord[];
   availablePages?: AvailablePageOption[];
+  kinds?: KindOption[];
 }) {
+  const allKinds = kinds.length > 0 ? kinds : DEFAULT_KINDS;
+  const activeKinds = allKinds.filter((k) => k.active !== false);
+  const selectableKinds = activeKinds.length > 0 ? activeKinds : allKinds;
   const [categories, setCategories] = useState<CategoryRecord[]>(() =>
     sortCategories(initialCategories)
   );
@@ -174,7 +167,8 @@ export default function CategoriesClient({
     runIfClean(() => {
       const nextSort =
         categories.reduce((max, c) => Math.max(max, Number(c.sortOrder) || 0), 0) + 1;
-      const blank = { ...BLANK, sortOrder: nextSort };
+      const fallbackKind = selectableKinds[0]?.slug || 'ring';
+      const blank = { ...BLANK, defaultKind: fallbackKind, sortOrder: nextSort };
       setMode('new');
       setActiveSlug('');
       setValues(blank);
@@ -654,48 +648,85 @@ export default function CategoriesClient({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label htmlFor="cat-default-kind" className={labelClass}>
-                        Default Article Type
-                      </label>
-                      <select
-                        id="cat-default-kind"
-                        value={values.defaultKind}
-                        onChange={(e) =>
-                          setValues((v) => ({ ...v, defaultKind: e.target.value as ProductKind }))
-                        }
-                        className={inputClass}
-                      >
-                        {KIND_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    {(() => {
+                      const defaultKindOptions = [
+                        ...selectableKinds.map((k) => ({ value: k.slug, label: k.name })),
+                        ...(values.defaultKind &&
+                        !selectableKinds.some((k) => k.slug === values.defaultKind)
+                          ? [
+                              {
+                                value: values.defaultKind,
+                                label: `${
+                                  allKinds.find((k) => k.slug === values.defaultKind)?.name ||
+                                  values.defaultKind
+                                } (hidden)`,
+                              },
+                            ]
+                          : []),
+                      ];
+                      const homeFilterOptions = [
+                        { value: 'all', label: 'All items in category' },
+                        ...selectableKinds.map((k) => ({ value: k.slug, label: `${k.name} only` })),
+                        ...(values.homeKindFilter !== 'all' &&
+                        !selectableKinds.some((k) => k.slug === values.homeKindFilter)
+                          ? [
+                              {
+                                value: values.homeKindFilter,
+                                label: `${
+                                  allKinds.find((k) => k.slug === values.homeKindFilter)?.name ||
+                                  values.homeKindFilter
+                                } only (hidden)`,
+                              },
+                            ]
+                          : []),
+                      ];
+                      return (
+                        <>
+                          <div>
+                            <label htmlFor="cat-default-kind" className={labelClass}>
+                              Default Article Type
+                            </label>
+                            <select
+                              id="cat-default-kind"
+                              value={values.defaultKind}
+                              onChange={(e) =>
+                                setValues((v) => ({ ...v, defaultKind: e.target.value as ProductKind }))
+                              }
+                              className={inputClass}
+                            >
+                              {defaultKindOptions.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
 
-                    <div>
-                      <label htmlFor="cat-home-filter" className={labelClass}>
-                        Homepage Row Shows
-                      </label>
-                      <select
-                        id="cat-home-filter"
-                        value={values.homeKindFilter}
-                        onChange={(e) =>
-                          setValues((v) => ({
-                            ...v,
-                            homeKindFilter: e.target.value as HomeKindFilter,
-                          }))
-                        }
-                        className={inputClass}
-                      >
-                        {HOME_FILTER_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                          <div>
+                            <label htmlFor="cat-home-filter" className={labelClass}>
+                              Homepage Row Shows
+                            </label>
+                            <select
+                              id="cat-home-filter"
+                              value={values.homeKindFilter}
+                              onChange={(e) =>
+                                setValues((v) => ({
+                                  ...v,
+                                  homeKindFilter: e.target.value as HomeKindFilter,
+                                }))
+                              }
+                              className={inputClass}
+                            >
+                              {homeFilterOptions.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </>
+                      );
+                    })()}
 
                     <div>
                       <label htmlFor="cat-sort" className={labelClass}>

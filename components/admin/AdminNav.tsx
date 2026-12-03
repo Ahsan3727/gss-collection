@@ -16,10 +16,12 @@ export default function AdminNav() {
     { href: '/admin/orders', label: 'Orders' },
     { href: '/admin/categories', label: 'Categories' },
     { href: '/admin/products', label: 'Products' },
+    { href: '/admin/kinds', label: 'Kinds' },
     { href: '/admin/inventory', label: 'Inventory' },
     { href: '/admin/customers', label: 'Customers' },
     { href: '/admin/inbox', label: 'Inquiries' },
     { href: '/admin/discounts', label: 'Discounts' },
+    { href: '/admin/deals', label: 'Daily Deals' },
     { href: '/admin/pages', label: 'Pages' },
     { href: '/admin/settings', label: 'Settings' },
   ];

@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { requireAdminApi } from '@/lib/admin-auth';
 import { ensureCategories } from '@/lib/categories';
 import { parseCategoryWrite } from '@/lib/category-write';
+import { loadKinds } from '@/lib/kinds';
 import { Category } from '@/lib/models/Category';
 import { Page } from '@/lib/models/Page';
 import { Product } from '@/lib/models/Product';
@@ -20,12 +21,47 @@ export async function PATCH(req: Request, { params }: { params: { slug: string }
     const lookupSlug = decodeURIComponent(params.slug).toLowerCase().trim();
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
-    const parsed = parseCategoryWrite(bodyResult.data);
+
+    await ensureCategories();
+    const [allKinds, category] = await Promise.all([
+      loadKinds(true),
+      Category.findOne({ slug: lookupSlug }),
+    ]);
+    if (!category) {
+      return NextResponse.json({ error: 'Category not found' }, { status: 404 });
+    }
+
+    const parsed = parseCategoryWrite(
+      bodyResult.data,
+      allKinds.map((k) => k.slug)
+    );
     if ('error' in parsed) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    await ensureCategories();
+    const activeKindSlugs = new Set(allKinds.filter((k) => k.active).map((k) => k.slug));
+    if (parsed.data.targetType !== 'page') {
+      if (
+        parsed.data.defaultKind !== category.defaultKind &&
+        !activeKindSlugs.has(parsed.data.defaultKind)
+      ) {
+        return NextResponse.json(
+          { error: `Default item type "${parsed.data.defaultKind}" is hidden. Choose an active kind.` },
+          { status: 400 }
+        );
+      }
+      if (
+        parsed.data.homeKindFilter !== 'all' &&
+        parsed.data.homeKindFilter !== category.homeKindFilter &&
+        !activeKindSlugs.has(parsed.data.homeKindFilter)
+      ) {
+        return NextResponse.json(
+          { error: `Homepage filter "${parsed.data.homeKindFilter}" is hidden. Choose an active kind or All items.` },
+          { status: 400 }
+        );
+      }
+    }
+
     if (parsed.data.pageSlug) {
       const pageExists = await Page.exists({ slug: parsed.data.pageSlug });
       if (!pageExists) {
@@ -34,11 +70,6 @@ export async function PATCH(req: Request, { params }: { params: { slug: string }
           { status: 400 }
         );
       }
-    }
-
-    const category = await Category.findOne({ slug: lookupSlug });
-    if (!category) {
-      return NextResponse.json({ error: 'Category not found' }, { status: 404 });
     }
 
     const previousSlug = category.slug;

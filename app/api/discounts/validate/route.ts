@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Discount } from '@/lib/models/Discount';
+import { getActiveDailyDealLive } from '@/lib/deals';
 import { loadSettings } from '@/lib/settings';
-import { computeDiscount, resolveShippingOption } from '@/lib/pricing';
+import { computeCartPromoDiscount, resolveShippingOption } from '@/lib/pricing';
 import { DiscountValidateInputSchema } from '@/lib/schemas';
 import { clientIpFromRequest, rateLimit, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { parseJsonBody } from '@/lib/http';
@@ -25,15 +26,16 @@ export async function POST(req: Request) {
       );
     }
 
-    const { code, subtotal, country = 'PK', shippingMethodId = 'std' } = parsed.data;
+    const { code, subtotal, dealItemsSubtotal = 0, country = 'PK', shippingMethodId = 'std' } = parsed.data;
 
     await connectDB();
-    const [discount, settings] = await Promise.all([
+    const [discount, settings, activeDeal] = await Promise.all([
       Discount.findOne({
         code: code.trim().toUpperCase(),
         active: true,
       }).lean(),
       loadSettings(),
+      dealItemsSubtotal > 0 ? getActiveDailyDealLive().catch(() => null) : Promise.resolve(null),
     ]);
 
     if (!discount) {
@@ -41,7 +43,14 @@ export async function POST(req: Request) {
     }
 
     const baseShipping = resolveShippingOption(settings, subtotal, country, shippingMethodId, false);
-    const calc = computeDiscount(discount, subtotal, baseShipping.price);
+    const allowStacking = Boolean(activeDeal?.info.allowPromoStacking);
+    const calc = computeCartPromoDiscount(
+      discount,
+      subtotal,
+      dealItemsSubtotal,
+      baseShipping.price,
+      allowStacking
+    );
 
     if (!calc.valid) {
       return NextResponse.json({ error: calc.reason }, { status: 400 });
@@ -54,6 +63,10 @@ export async function POST(req: Request) {
       value: discount.value,
       discountAmount: calc.amount,
       freeShipping: calc.freeShipping,
+      eligibleSubtotal:
+        dealItemsSubtotal > 0 && !allowStacking
+          ? Math.max(0, subtotal - dealItemsSubtotal)
+          : subtotal,
     });
   } catch (err: unknown) {
     console.error('[Discount Validate Error]:', err);

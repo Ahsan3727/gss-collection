@@ -445,11 +445,114 @@ test.describe('GSS Collection Mobile Storefront & Admin E2E', () => {
     await page.getByRole('button', { name: /Remove size row/i }).last().click();
     await page.getByRole('button', { name: /Save changes/i }).click();
     await expect(page.getByText(/Changes saved/i)).toBeVisible();
+
+    // 9. Admin creates custom Product Kind -> creates product with custom list sizes -> verifies storefront label & size buttons
+    const kindName = `Chain ${testInfo.project.name}`;
+    const kindSlug = `chain-${projSlug}`;
+    const chainTitle = `Silver Rope ${testInfo.project.name}`;
+    const chainHandle = `silver-rope-${projSlug}`;
+
+    await page.goto('/admin/kinds');
+    await assertNoHorizontalOverflow(page, '/admin/kinds');
+    await assertNoAxeViolations(page, '/admin/kinds');
+
+    await page.getByRole('button', { name: /Add kind/i }).click();
+    await page.locator('#kind-name').fill(kindName);
+    await expect(page.locator('#kind-slug')).toHaveValue(kindSlug);
+    await page.locator('#kind-size-mode').selectOption('list');
+    await page.locator('#kind-sizes-input').fill('18, 20');
+    await page.locator('#kind-card-label').fill('925 Silver Chain');
+    await page.locator('#kind-detail-label').fill('Handcrafted 925 Silver Chain');
+    await page.getByRole('button', { name: /Create Kind/i }).click();
+    await expect(page.getByText(/created and ready/i)).toBeVisible();
+
+    await page.goto('/admin/products/new');
+    await page.locator('#pf-kind').selectOption(kindSlug);
+    await expect(page.getByRole('button', { name: '18', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '20', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.route('**/api/upload', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          url: '/images/products/crimson-halo-ring-0.jpg',
+        }),
+      });
+    });
+
+    await page.getByLabel(/^Title \*/i).fill(chainTitle);
+    await page.getByLabel(/^Description \*/i).fill('Sterling silver chain with custom size buttons.');
+    await page.getByLabel(/Base price \(PKR\)/i).fill('16500');
+    await page.getByRole('button', { name: 'Turquoise', exact: true }).click();
+    await page.locator('#pf-photos').setInputFiles({
+      name: 'chain.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    });
+    await expect(page.locator('img[alt="Product photo 1"]')).toBeVisible();
+    await page.unroute('**/api/upload');
+
+    await page.getByLabel(/Stock for Turquoise, 18/i).fill('2');
+    await page.getByLabel(/Stock for Turquoise, 20/i).fill('1');
+    await page.getByLabel(/Visibility/i).selectOption('active');
+    await page.getByRole('button', { name: /Create product/i }).click();
+    await expect(page).toHaveURL(/\/admin\/products$/);
+
+    await page.goto(`/products/${chainHandle}`);
+    await expect(page.getByText('Handcrafted 925 Silver Chain')).toBeVisible();
+    await expect(page.getByRole('button', { name: '18', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '20', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Size Guide$/i })).toHaveCount(0);
+    await page.goto('/collections/all');
+    await expect(page.getByText('925 Silver Chain').first()).toBeVisible();
+
+    // 10. Admin schedules a Daily Deal -> renders live on '/', '/deals', and product page with countdown & discount -> cleanup cleanly
+    await page.goto('/admin/deals');
+    await assertNoHorizontalOverflow(page, '/admin/deals');
+    await assertNoAxeViolations(page, '/admin/deals');
+
+    await page.getByRole('button', { name: /\+ Schedule Daily Deal/i }).click();
+    await page.locator('#deal-product').selectOption('crimson-halo-ring');
+    await page.locator('#deal-discount-type').selectOption('pct');
+    await page.locator('#deal-discount-value').fill('25');
+    await page.locator('#deal-max-claims').fill('5');
+    await page.getByRole('button', { name: /Create Deal/i }).click();
+    await expect(page.getByText(/Daily Deal created/i)).toBeVisible();
+    await expect(page.getByText(/Showing on Site/i)).toBeVisible();
+
+    await page.goto('/');
+    const showcase = page.getByRole('region', { name: /Daily Deal Showcase/i });
+    await expect(showcase).toBeVisible();
+    await expect(showcase.getByText(/Save 25%/i)).toBeVisible();
+    await expect(showcase.getByText(/5 left at today's deal price/i)).toBeVisible();
+
+    await page.goto('/deals');
+    await expect(page.getByRole('heading', { name: /Today's Daily Deal/i })).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: /Daily Deal Showcase/i }).getByText('Save 25%', { exact: true })
+    ).toBeVisible();
+    await assertNoHorizontalOverflow(page, '/deals');
+    await assertNoAxeViolations(page, '/deals');
+
+    await page.goto('/products/crimson-halo-ring');
+    await expect(page.getByText(/Deal of the Day · 25% OFF/i)).toBeVisible();
+    await expect(page.getByText(/5 left today/i)).toBeVisible();
+    await expect(page.getByText('Rs. 7,125').first()).toBeVisible();
+
+    // Delete temporary deal so subsequent mobile viewports see baseline catalogue pricing
+    await page.goto('/admin/deals');
+    await page.getByRole('button', { name: /Crimson Halo Ring/i }).first().click();
+    await page.getByRole('button', { name: /^Delete$/i }).click();
+    await page.getByRole('button', { name: /Delete Deal/i }).click();
+    await expect(page.getByText(/Daily Deal removed/i)).toBeVisible();
   });
 
   test('zero horizontal overflow and WCAG AA axe compliance across all storefront routes', async ({ page }) => {
     const publicRoutes = [
       '/',
+      '/deals',
       '/collections/all',
       '/products/crimson-halo-ring',
       '/search?q=halo',

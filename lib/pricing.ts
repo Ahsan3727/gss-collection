@@ -1,4 +1,5 @@
-import type { DiscountType, ProductVariant, ShippingMethod, StoreSettingsData } from '@/lib/types';
+import { applyDealPrice } from '@/lib/deals-shared';
+import type { DealBadgeInfo, DiscountType, ProductVariant, ShippingMethod, StoreSettingsData } from '@/lib/types';
 
 /**
  * Single source of truth for pricing, stock lookup, shipping, and discount calculation.
@@ -240,4 +241,62 @@ export function computeDiscount(
     amount: Math.max(0, Math.round(baseShippingCost)),
     freeShipping: true,
   };
+}
+
+/**
+ * Resolves a product selection taking an optional active Daily Deal into account.
+ * Keep pure so client UI, cart validation, and server checkout compute identical numbers.
+ */
+export function resolveDealVariantSelection(
+  product: PricedProductLike & { id?: string; dealInfo?: DealBadgeInfo },
+  stone: string,
+  size: string,
+  dealInfo?: DealBadgeInfo | null,
+  nowMs?: number
+): ResolvedVariant & { regularPrice?: number; isDeal: boolean } {
+  const baseResolved = resolveVariantSelection(product, stone, size);
+  const activeDeal = dealInfo === undefined ? product.dealInfo : dealInfo;
+  if (
+    baseResolved.mode === 'unavailable' ||
+    baseResolved.price === null ||
+    !activeDeal ||
+    (activeDeal.remainingClaims !== undefined && activeDeal.remainingClaims <= 0)
+  ) {
+    return { ...baseResolved, isDeal: false };
+  }
+
+  const endMs = new Date(activeDeal.endsAt).getTime();
+  if (nowMs !== undefined && Number.isFinite(endMs) && nowMs >= endMs) {
+    return { ...baseResolved, isDeal: false };
+  }
+
+  const discounted = applyDealPrice(baseResolved.price, baseResolved.compareAt, activeDeal);
+  return {
+    ...baseResolved,
+    price: discounted.price,
+    compareAt: discounted.compareAt,
+    regularPrice: baseResolved.price,
+    isDeal: discounted.savings > 0,
+  };
+}
+
+/** Computes promo discount respecting deal non-stacking rules for mixed or deal-only carts. */
+export function computeCartPromoDiscount(
+  discount: DiscountInput | null | undefined,
+  subtotal: number,
+  dealItemsSubtotal: number,
+  baseShippingCost: number,
+  allowPromoStacking: boolean
+) {
+  if (dealItemsSubtotal > 0 && !allowPromoStacking) {
+    const eligibleSubtotal = Math.max(0, subtotal - dealItemsSubtotal);
+    if (eligibleSubtotal <= 0) {
+      return {
+        valid: false as const,
+        reason: "Promotional codes cannot be combined with today's Daily Deal pricing.",
+      };
+    }
+    return computeDiscount(discount, eligibleSubtotal, baseShippingCost);
+  }
+  return computeDiscount(discount, subtotal, baseShippingCost);
 }

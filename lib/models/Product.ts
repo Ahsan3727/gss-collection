@@ -23,7 +23,7 @@ export interface IProduct extends Document {
   family: string;
   band: string;
   cat: string;
-  kind: 'ring' | 'bracelet' | 'stone';
+  kind: string;
   aud: 'women' | 'men' | 'unisex';
   stones: string[];
   base: number;
@@ -66,7 +66,7 @@ const ProductSchema = new Schema<IProduct>(
     family: { type: String, required: true },
     band: { type: String, required: true },
     cat: { type: String, required: true, lowercase: true, trim: true, index: true },
-    kind: { type: String, enum: ['ring', 'bracelet', 'stone'], default: 'ring' },
+    kind: { type: String, lowercase: true, trim: true, default: 'ring' },
     aud: { type: String, enum: ['women', 'men', 'unisex'], required: true },
     stones: [{ type: String }],
     base: { type: Number, required: true },

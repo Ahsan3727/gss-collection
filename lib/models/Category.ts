@@ -8,8 +8,8 @@ export interface ICategory extends Document {
   description: string;
   targetType: CategoryTargetType;
   pageSlug: string;
-  defaultKind: 'ring' | 'bracelet' | 'stone';
-  homeKindFilter: 'all' | 'ring' | 'bracelet' | 'stone';
+  defaultKind: string;
+  homeKindFilter: string;
   sortOrder: number;
   showInNav: boolean;
   showOnHome: boolean;
@@ -26,8 +26,8 @@ const CategorySchema = new Schema<ICategory>(
     description: { type: String, default: '', trim: true },
     targetType: { type: String, enum: ['collection', 'page'], default: 'collection' },
     pageSlug: { type: String, default: '', lowercase: true, trim: true },
-    defaultKind: { type: String, enum: ['ring', 'bracelet', 'stone'], default: 'ring' },
-    homeKindFilter: { type: String, enum: ['all', 'ring', 'bracelet', 'stone'], default: 'all' },
+    defaultKind: { type: String, lowercase: true, trim: true, default: 'ring' },
+    homeKindFilter: { type: String, lowercase: true, trim: true, default: 'all' },
     sortOrder: { type: Number, default: 0 },
     showInNav: { type: Boolean, default: true },
     showOnHome: { type: Boolean, default: true },

@@ -3,6 +3,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { requireAdminApi } from '@/lib/admin-auth';
 import { ensureCategories, getCategoriesWithCounts } from '@/lib/categories';
 import { parseCategoryWrite } from '@/lib/category-write';
+import { loadKinds } from '@/lib/kinds';
 import { Category } from '@/lib/models/Category';
 import { Page } from '@/lib/models/Page';
 import { logAdminAction } from '@/lib/models/AuditLog';
@@ -31,12 +32,32 @@ export async function POST(req: Request) {
   try {
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
-    const parsed = parseCategoryWrite(bodyResult.data);
+    await ensureCategories();
+    const allKinds = await loadKinds(true);
+    const parsed = parseCategoryWrite(
+      bodyResult.data,
+      allKinds.map((k) => k.slug)
+    );
     if ('error' in parsed) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    await ensureCategories();
+    const activeKindSlugs = new Set(allKinds.filter((k) => k.active).map((k) => k.slug));
+    if (parsed.data.targetType !== 'page') {
+      if (!activeKindSlugs.has(parsed.data.defaultKind)) {
+        return NextResponse.json(
+          { error: `Default item type "${parsed.data.defaultKind}" is hidden. Choose an active kind.` },
+          { status: 400 }
+        );
+      }
+      if (parsed.data.homeKindFilter !== 'all' && !activeKindSlugs.has(parsed.data.homeKindFilter)) {
+        return NextResponse.json(
+          { error: `Homepage filter "${parsed.data.homeKindFilter}" is hidden. Choose an active kind or All items.` },
+          { status: 400 }
+        );
+      }
+    }
+
     if (parsed.data.pageSlug) {
       const pageExists = await Page.exists({ slug: parsed.data.pageSlug });
       if (!pageExists) {

@@ -59,7 +59,10 @@ export interface CategoryWriteInput {
   active: boolean;
 }
 
-export function parseCategoryWrite(body: unknown): { data: CategoryWriteInput } | { error: string } {
+export function parseCategoryWrite(
+  body: unknown,
+  validKinds: readonly string[] = PRODUCT_KINDS
+): { data: CategoryWriteInput } | { error: string } {
   if (!body || typeof body !== 'object') {
     return { error: 'Category details are required.' };
   }
@@ -72,8 +75,8 @@ export function parseCategoryWrite(body: unknown): { data: CategoryWriteInput } 
   const slug = slugifyCategory(String(input.slug || name || pageSlug));
   const subtitle = String(input.subtitle || '').trim();
   const description = String(input.description || '').trim();
-  const rawKind = String(input.defaultKind || 'ring');
-  const rawFilter = String(input.homeKindFilter || 'all');
+  const rawKind = String(input.defaultKind || validKinds[0] || 'ring').trim().toLowerCase();
+  const rawFilter = String(input.homeKindFilter || 'all').trim().toLowerCase();
   const rawSort = input.sortOrder === undefined || input.sortOrder === '' ? 0 : Number(input.sortOrder);
 
   if (!CATEGORY_TARGET_TYPES.includes(targetType as CategoryTargetType)) {
@@ -105,11 +108,11 @@ export function parseCategoryWrite(body: unknown): { data: CategoryWriteInput } 
   if (description.length > CATEGORY_LIMITS.descriptionMax) {
     return { error: `Description must be ${CATEGORY_LIMITS.descriptionMax} characters or fewer.` };
   }
-  if (!PRODUCT_KINDS.includes(rawKind as ProductKind)) {
-    return { error: 'Default item type must be ring, bracelet, or stone.' };
+  if (!validKinds.includes(rawKind)) {
+    return { error: `Default item type must be one of: ${validKinds.join(', ')}.` };
   }
-  if (!HOME_KIND_FILTERS.includes(rawFilter as HomeKindFilter)) {
-    return { error: 'Homepage filter must be all, ring, bracelet, or stone.' };
+  if (rawFilter !== 'all' && !validKinds.includes(rawFilter)) {
+    return { error: `Homepage filter must be all, ${validKinds.join(', ')}.` };
   }
   if (!Number.isFinite(rawSort)) {
     return { error: 'Sort order must be a valid number.' };

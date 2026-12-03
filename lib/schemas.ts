@@ -82,6 +82,7 @@ export const CartValidateInputSchema = z.object({
 export const DiscountValidateInputSchema = z.object({
   code: z.string().min(1, 'Please enter a discount code'),
   subtotal: z.number().nonnegative().default(0),
+  dealItemsSubtotal: z.number().nonnegative().default(0),
   country: z.string().optional(),
   shippingMethodId: z.string().optional(),
 });

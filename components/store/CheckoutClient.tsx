@@ -28,6 +28,9 @@ interface ValidatedCartResponse {
   valid?: boolean;
   items?: ValidatedLineInput[];
   subtotal?: number;
+  dealItemsSubtotal?: number;
+  dealSavings?: number;
+  allowPromoStacking?: boolean;
   shipping?: number;
   total?: number;
   issues?: string[];
@@ -146,6 +149,12 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
   }, [items.length, shippingMethodId]);
 
   const subtotal = validatedData?.subtotal ?? localSubtotal;
+  const dealItemsSubtotal = validatedData?.dealItemsSubtotal ?? 0;
+  const dealSavings = validatedData?.dealSavings ?? 0;
+  const promoEligibleSubtotal =
+    dealItemsSubtotal > 0 && !validatedData?.allowPromoStacking
+      ? Math.max(0, subtotal - dealItemsSubtotal)
+      : subtotal;
   const baseShipping = resolveShippingOption(settings, subtotal, form.country, shippingMethodId, false);
 
   const handleApplyDiscount = async () => {
@@ -160,6 +169,7 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
         body: JSON.stringify({
           code: discountCodeInput.trim(),
           subtotal,
+          dealItemsSubtotal,
           country: form.country,
           shippingMethodId,
         }),
@@ -309,7 +319,7 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
           uses: 0,
           limit: 0,
         },
-        subtotal,
+        promoEligibleSubtotal,
         baseShipping.price
       ).valid
       ? appliedDiscount.discountAmount
@@ -718,10 +728,22 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
                     {item.size === 'adj' ? 'Adjustable' : item.size === 'one' ? 'Single' : item.size}{' '}
                     · Qty {item.qty}
                   </span>
+                  {item.isDeal && (
+                    <span className="inline-block mt-1 px-2 py-0.5 bg-ink text-white text-[10px] font-semibold uppercase tracking-wider">
+                      Daily Deal
+                    </span>
+                  )}
                 </div>
-                <span className="text-sm font-semibold text-ink shrink-0">
-                  {formatMoney(item.price * item.qty)}
-                </span>
+                <div className="text-right shrink-0">
+                  <span className="text-sm font-semibold text-ink block">
+                    {formatMoney(item.price * item.qty)}
+                  </span>
+                  {item.isDeal && item.regularPrice && item.regularPrice > item.price && (
+                    <span className="text-xs text-ink-2 line-through block">
+                      {formatMoney(item.regularPrice * item.qty)}
+                    </span>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -765,6 +787,12 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
           </div>
 
           <div className="space-y-2 text-sm">
+            {dealSavings > 0 && (
+              <div className="flex justify-between text-ok text-xs font-medium">
+                <span>Daily Deal Savings</span>
+                <span>−{formatMoney(dealSavings)} included</span>
+              </div>
+            )}
             <div className="flex justify-between text-ink-2">
               <span>Subtotal</span>
               <span className="font-semibold text-ink">{formatMoney(subtotal)}</span>

@@ -1,6 +1,10 @@
 import { unstable_cache } from 'next/cache';
 import { connectDB } from '@/lib/db';
 import { ensureCategories, getActiveCategories, loadCategories } from '@/lib/categories';
+import { getActiveDailyDeal, withDealInfo } from '@/lib/deals';
+import { attachDealInfo } from '@/lib/deals-shared';
+import { loadKindsSafe } from '@/lib/kinds';
+import { attachKindInfo, matchesHomeKindFilter } from '@/lib/kinds-shared';
 import { Product } from '@/lib/models/Product';
 import { Page } from '@/lib/models/Page';
 import { Review } from '@/lib/models/Review';
@@ -41,18 +45,20 @@ const STONE_HANDLE_TO_KEY: Record<string, string> = Object.fromEntries(
 const getCachedHomeFeatured = unstable_cache(
   async (): Promise<ProductRecord[]> => {
     await connectDB();
-    const products = await Product.find({ status: 'active' })
-      .sort({ createdAt: -1 })
-      .limit(8)
-      .lean();
-    return JSON.parse(JSON.stringify(products || [])) as ProductRecord[];
+    const [products, kinds] = await Promise.all([
+      Product.find({ status: 'active' }).sort({ createdAt: -1 }).limit(8).lean(),
+      loadKindsSafe(),
+    ]);
+    const serialized = JSON.parse(JSON.stringify(products || [])) as ProductRecord[];
+    return attachKindInfo(serialized, kinds);
   },
   ['home-featured-products'],
-  { tags: ['products'], revalidate: 300 }
+  { tags: ['products', 'kinds'], revalidate: 300 }
 );
 
 export async function getHomeFeaturedProducts(): Promise<ProductRecord[]> {
-  return getCachedHomeFeatured();
+  const products = await getCachedHomeFeatured();
+  return withDealInfo(products);
 }
 
 /**
@@ -97,19 +103,11 @@ export function selectMoreCollagePhotos(
   return picked.slice(0, 4);
 }
 
-function matchesHomeKindFilter(
-  product: Pick<ProductRecord, 'kind'>,
-  filter: 'all' | 'ring' | 'bracelet' | 'stone'
-): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'ring') return !product.kind || product.kind === 'ring';
-  return product.kind === filter;
-}
-
 const getCachedHomeCategoryShowcases = unstable_cache(
   async (): Promise<HomeCategoryShowcase[]> => {
     await connectDB();
-    const activeCategories = (await loadCategories(false)).filter(
+    const [rawCategories, kinds] = await Promise.all([loadCategories(false), loadKindsSafe()]);
+    const activeCategories = rawCategories.filter(
       (c) => c.targetType !== 'page' && c.showOnHome
     );
     if (activeCategories.length === 0) return [];
@@ -150,7 +148,7 @@ const getCachedHomeCategoryShowcases = unstable_cache(
         subtitle: cfg.subtitle,
         href: `/collections/${cfg.slug}`,
         totalCount: filtered.length,
-        products: serialized.slice(0, HOME_CATEGORY_VISIBLE_LIMIT),
+        products: attachKindInfo(serialized.slice(0, HOME_CATEGORY_VISIBLE_LIMIT), kinds),
         collagePhotos: selectMoreCollagePhotos(serialized, fallbackPhotos),
       });
     }
@@ -158,11 +156,19 @@ const getCachedHomeCategoryShowcases = unstable_cache(
     return showcases;
   },
   ['home-category-showcases'],
-  { tags: ['products', 'categories'], revalidate: 300 }
+  { tags: ['products', 'categories', 'kinds'], revalidate: 300 }
 );
 
 export async function getHomeCategoryShowcases(): Promise<HomeCategoryShowcase[]> {
-  return getCachedHomeCategoryShowcases();
+  const [showcases, activeDeal] = await Promise.all([
+    getCachedHomeCategoryShowcases(),
+    getActiveDailyDeal(),
+  ]);
+  if (!activeDeal || showcases.length === 0) return showcases;
+  return showcases.map((showcase) => ({
+    ...showcase,
+    products: attachDealInfo(showcase.products, activeDeal),
+  }));
 }
 
 export interface CollectionQueryResult {
@@ -185,7 +191,7 @@ export async function getCollectionProducts(
   const safePage = Math.max(1, page);
   const safeLimit = Math.min(48, Math.max(1, limit));
 
-  return unstable_cache(
+  const result = await unstable_cache(
     async (): Promise<CollectionQueryResult> => {
       await connectDB();
       await ensureCategories();
@@ -217,38 +223,52 @@ export async function getCollectionProducts(
         else if (safeSort === 'price-desc') sortOption = { base: -1 };
         else if (safeSort === 'best' || handle === 'best-sellers') sortOption = { sold: -1 };
 
-        const [total, rawProducts] = await Promise.all([
+        const [total, rawProducts, kinds] = await Promise.all([
           Product.countDocuments(query),
           Product.find(query)
             .sort(sortOption)
             .skip((safePage - 1) * safeLimit)
             .limit(safeLimit)
             .lean(),
+          loadKindsSafe(),
         ]);
 
+        const serialized = JSON.parse(JSON.stringify(rawProducts || [])) as ProductRecord[];
         return {
-          products: JSON.parse(JSON.stringify(rawProducts || [])) as ProductRecord[],
+          products: attachKindInfo(serialized, kinds),
           total,
           page: safePage,
           totalPages: Math.max(1, Math.ceil(total / safeLimit)),
         };
       },
       ['collection-products', handle, safeStone, safeSort, String(safePage), String(safeLimit)],
-        { tags: ['products', 'categories'], revalidate: 300 }
+        { tags: ['products', 'categories', 'kinds'], revalidate: 300 }
   )();
+  return {
+    ...result,
+    products: await withDealInfo(result.products),
+  };
 }
 
 export async function getProductByHandle(handle: string): Promise<ProductRecord | null> {
   try {
-    return await unstable_cache(
+    const product = await unstable_cache(
       async () => {
         await connectDB();
-        const doc = await Product.findOne({ handle, status: 'active' }).lean();
-        return doc ? (JSON.parse(JSON.stringify(doc)) as ProductRecord) : null;
+        const [doc, kinds] = await Promise.all([
+          Product.findOne({ handle, status: 'active' }).lean(),
+          loadKindsSafe(),
+        ]);
+        if (!doc) return null;
+        const serialized = JSON.parse(JSON.stringify(doc)) as ProductRecord;
+        return attachKindInfo([serialized], kinds)[0];
       },
       ['product', handle],
-      { tags: ['products', `product:${handle}`], revalidate: 300 }
+      { tags: ['products', 'kinds', `product:${handle}`], revalidate: 300 }
     )();
+    if (!product) return null;
+    const [withDeal] = await withDealInfo([product]);
+    return withDeal;
   } catch (err) {
     console.error('[Product Detail] DB read failed:', err);
     return null;
@@ -260,21 +280,26 @@ export async function getRelatedProducts(
   currentHandle: string
 ): Promise<ProductRecord[]> {
   try {
-    return await unstable_cache(
+    const related = await unstable_cache(
       async () => {
         await connectDB();
-        const related = await Product.find({
-          cat,
-          handle: { $ne: currentHandle },
-          status: 'active',
-        })
-          .limit(4)
-          .lean();
-        return JSON.parse(JSON.stringify(related || [])) as ProductRecord[];
+        const [docs, kinds] = await Promise.all([
+          Product.find({
+            cat,
+            handle: { $ne: currentHandle },
+            status: 'active',
+          })
+            .limit(4)
+            .lean(),
+          loadKindsSafe(),
+        ]);
+        const serialized = JSON.parse(JSON.stringify(docs || [])) as ProductRecord[];
+        return attachKindInfo(serialized, kinds);
       },
       ['related-products', cat, currentHandle],
-      { tags: ['products'], revalidate: 300 }
+      { tags: ['products', 'kinds'], revalidate: 300 }
     )();
+    return withDealInfo(related);
   } catch (err) {
     console.error('[Related Products] DB read failed:', err);
     return [];
