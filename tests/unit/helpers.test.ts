@@ -140,7 +140,14 @@ describe('utility helpers (money, vitals, cart cookies, roles, useSave)', () => 
       delete process.env.VERCEL_URL;
       process.env.NEXTAUTH_URL = 'https://shop.gsscollection.pk/';
       expect(getSiteUrl()).toBe('https://shop.gsscollection.pk');
+
+      // Non-Vercel production hosts (e.g. Hostinger) ignore missing/localhost NEXTAUTH_URL
+      delete process.env.VERCEL_ENV;
+      process.env.NEXTAUTH_URL = 'http://localhost:3000';
+      vi.stubEnv('NODE_ENV', 'production');
+      expect(getSiteUrl()).toBe('https://gsscollection.com');
     } finally {
+      vi.unstubAllEnvs();
       Object.assign(process.env, saved);
     }
   });

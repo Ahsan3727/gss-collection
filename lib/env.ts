@@ -52,6 +52,12 @@ export function getEnv(): AppEnv {
   return cached;
 }
 
+const PRODUCTION_SITE_URL = 'https://gsscollection.com';
+
+function isLocalOrigin(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url.trim());
+}
+
 export function getSiteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (configured) return configured.replace(/\/+$/, '');
@@ -60,6 +66,14 @@ export function getSiteUrl(): string {
   }
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   const authUrl = process.env.NEXTAUTH_URL?.trim();
-  if (authUrl && /^https?:\/\//i.test(authUrl)) return authUrl.replace(/\/+$/, '');
+  if (authUrl && /^https?:\/\//i.test(authUrl)) {
+    const cleaned = authUrl.replace(/\/+$/, '');
+    if (process.env.NODE_ENV !== 'production' || !isLocalOrigin(cleaned)) {
+      return cleaned;
+    }
+  }
+  if (process.env.NODE_ENV === 'production') {
+    return PRODUCTION_SITE_URL;
+  }
   return 'http://localhost:3000';
 }

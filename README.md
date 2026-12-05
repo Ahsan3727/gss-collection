@@ -21,7 +21,8 @@ Copy `.env.example` to `.env.local` for local work. On Vercel, add the same vari
 ```env
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/gss_collection?retryWrites=true&w=majority
 NEXTAUTH_SECRET=<long-random-string, at least 16 characters>
-NEXTAUTH_URL=https://<your-domain>          # http://localhost:3000 locally
+NEXTAUTH_URL=https://gsscollection.com      # http://localhost:3000 locally
+NEXT_PUBLIC_SITE_URL=https://gsscollection.com
 ADMIN_EMAIL=admin@gsscollection.com
 ADMIN_PASSWORD=<strong-password-for-first-login-only>
 CLOUDINARY_CLOUD_NAME=<cloud-name>
