@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { formatDisplayPhone, whatsappLink } from '@/lib/contact';
 import type { NavCategoryItem } from '@/components/store/Header';
-import type { StoreSettingsData } from '@/lib/types';
+import { normalizeSocialUrl, type SocialPlatform, type StoreSettingsData } from '@/lib/types';
 
 const DEFAULT_FOOTER_CATEGORIES: NavCategoryItem[] = [
   { slug: 'ladies', name: 'Ladies Rings' },
@@ -18,6 +18,18 @@ export default function Footer({
 }) {
   const displayPhone = formatDisplayPhone(settings.contact.phone);
   const waHref = whatsappLink(settings.contact.phone, 'Hello GSS Collection, I have a question.');
+  const socialLinks = (
+    [
+      { key: 'tiktok', label: 'TikTok' },
+      { key: 'instagram', label: 'Instagram' },
+      { key: 'facebook', label: 'Facebook' },
+    ] as { key: SocialPlatform; label: string }[]
+  )
+    .map(({ key, label }) => {
+      const href = normalizeSocialUrl(settings.social?.[key] || '', key);
+      return href ? { key, label, href } : null;
+    })
+    .filter((item): item is { key: SocialPlatform; label: string; href: string } => Boolean(item));
 
   return (
     <footer className="bg-ink text-neutral-200 mt-20 pt-14 pb-10 border-t border-neutral-800">
@@ -127,6 +139,22 @@ export default function Footer({
                   {settings.contact.email}
                 </a>
               </p>
+            )}
+            {socialLinks.length > 0 && (
+              <div className="mt-2 pt-2 border-t border-neutral-800/80 flex flex-wrap items-center gap-x-4 gap-y-1">
+                {socialLinks.map((social) => (
+                  <a
+                    key={social.key}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${settings.storeName || 'GSS Collection'} on ${social.label}`}
+                    className="text-xs uppercase tracking-[0.14em] text-neutral-300 hover:text-white hover:underline inline-flex items-center min-h-[44px]"
+                  >
+                    {social.label} ↗
+                  </a>
+                ))}
+              </div>
             )}
           </div>
         </div>

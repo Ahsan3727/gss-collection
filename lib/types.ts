@@ -323,6 +323,83 @@ export const DEFAULT_HERO: HeroSettings = {
   linkHref: '/collections/all',
 };
 
+export const SOCIAL_PLATFORM_HOSTS = {
+  tiktok: ['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com', 'm.tiktok.com'],
+  instagram: ['instagram.com', 'www.instagram.com', 'instagr.am'],
+  facebook: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.com', 'www.fb.com'],
+} as const;
+
+export type SocialPlatform = keyof typeof SOCIAL_PLATFORM_HOSTS;
+
+const SOCIAL_HANDLE_RE = /^@?[a-zA-Z0-9._-]{1,80}$/;
+
+/**
+ * Normalizes a full URL, protocol-less link (`vt.tiktok.com/...`), or `@handle`
+ * into an explicit `https://` platform URL while rejecting unsafe or off-platform URLs.
+ */
+export function normalizeSocialUrl(raw: string, platform: SocialPlatform): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^(javascript|data|vbscript|file):/i.test(trimmed) || trimmed.startsWith('//')) {
+    return null;
+  }
+
+  if (SOCIAL_HANDLE_RE.test(trimmed) && !trimmed.includes('/')) {
+    const clean = trimmed.replace(/^@+/, '');
+    if (!clean) return null;
+    if (platform === 'tiktok') return `https://www.tiktok.com/@${clean}`;
+    if (platform === 'instagram') return `https://www.instagram.com/${clean}/`;
+    return `https://www.facebook.com/${clean}`;
+  }
+
+  const candidate = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
+    ? trimmed
+    : `https://${trimmed.replace(/^\/+/, '')}`;
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.toLowerCase();
+    const allowedHosts: readonly string[] = SOCIAL_PLATFORM_HOSTS[platform];
+    if (!allowedHosts.includes(host)) return null;
+    return `https://${parsed.host}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function socialFieldSchema(platform: SocialPlatform, label: string) {
+  return z
+    .string()
+    .trim()
+    .max(300, `${label} link must be 300 characters or fewer`)
+    .transform((val, ctx) => {
+      const normalized = normalizeSocialUrl(val, platform);
+      if (normalized === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Enter a valid ${label} URL or @handle`,
+        });
+        return z.NEVER;
+      }
+      return normalized;
+    });
+}
+
+export const SocialLinksSchema = z.object({
+  tiktok: socialFieldSchema('tiktok', 'TikTok'),
+  instagram: socialFieldSchema('instagram', 'Instagram'),
+  facebook: socialFieldSchema('facebook', 'Facebook'),
+});
+
+export type SocialLinks = z.infer<typeof SocialLinksSchema>;
+
+export const DEFAULT_SOCIAL: SocialLinks = {
+  tiktok: 'https://vt.tiktok.com/ZSsUUhYPp/',
+  instagram: '',
+  facebook: '',
+};
+
 export const StoreSettingsSchema = z.object({
   storeName: z.string(),
   tagline: z.string(),
@@ -339,6 +416,7 @@ export const StoreSettingsSchema = z.object({
     hours: z.string(),
     address: z.string(),
   }),
+  social: SocialLinksSchema.optional(),
   bank: z.object({
     bankName: z.string(),
     accountTitle: z.string(),

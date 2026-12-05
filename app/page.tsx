@@ -12,11 +12,27 @@ import { DEFAULT_HERO, type HomeCategoryShowcase } from '@/lib/types';
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
+  title: {
+    absolute: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
+  },
   description:
     'Shop handcrafted 925 sterling silver rings for ladies and gents, set with untreated natural gemstones. Cash on delivery across Pakistan.',
   alternates: {
     canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    url: '/',
+    siteName: 'GSS Collection',
+    title: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
+    description:
+      'Shop handcrafted 925 sterling silver rings for ladies and gents, set with untreated natural gemstones. Cash on delivery across Pakistan.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
+    description:
+      'Shop handcrafted 925 sterling silver rings for ladies and gents, set with untreated natural gemstones. Cash on delivery across Pakistan.',
   },
 };
 

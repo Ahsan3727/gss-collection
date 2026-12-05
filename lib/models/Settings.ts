@@ -16,6 +16,11 @@ export interface ISettings extends Document {
     hours: string;
     address: string;
   };
+  social?: {
+    tiktok: string;
+    instagram: string;
+    facebook: string;
+  };
   bank: {
     bankName: string;
     accountTitle: string;
@@ -95,6 +100,11 @@ const SettingsSchema = new Schema<ISettings>(
       phone: { type: String, default: '' },
       hours: { type: String, default: 'Mon to Sat, 10:00 to 18:00 (PKT)' },
       address: { type: String, default: '' },
+    },
+    social: {
+      tiktok: { type: String, default: 'https://vt.tiktok.com/ZSsUUhYPp/' },
+      instagram: { type: String, default: '' },
+      facebook: { type: String, default: '' },
     },
     bank: {
       bankName: { type: String, default: 'Meezan Bank' },

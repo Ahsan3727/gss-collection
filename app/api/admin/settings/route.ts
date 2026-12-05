@@ -5,8 +5,8 @@ import { connectDB } from '@/lib/db';
 import { Settings } from '@/lib/models/Settings';
 import { requireAdminApi } from '@/lib/admin-auth';
 import { logAdminAction } from '@/lib/models/AuditLog';
-import { DEFAULT_HERO, DEFAULT_RING_SIZES } from '@/lib/settings';
-import { HeroSettingsSchema, RingSizesConfigSchema } from '@/lib/types';
+import { DEFAULT_HERO, DEFAULT_RING_SIZES, DEFAULT_SOCIAL } from '@/lib/settings';
+import { HeroSettingsSchema, RingSizesConfigSchema, SocialLinksSchema } from '@/lib/types';
 import { parseJsonBody } from '@/lib/http';
 import { clientIpFromRequest } from '@/lib/ratelimit';
 
@@ -26,6 +26,7 @@ const settingsPatchSchema = z.object({
       address: z.string().max(300).optional(),
     })
     .optional(),
+  social: SocialLinksSchema.partial().optional(),
   bank: z
     .object({
       bankName: z.string().max(120).optional(),
@@ -79,6 +80,14 @@ export async function PATCH(req: Request) {
     if (body.contact) {
       settings.contact = { ...settings.contact, ...body.contact };
     }
+    if (body.social) {
+      const existingSocial = settings.social ? JSON.parse(JSON.stringify(settings.social)) : {};
+      settings.social = {
+        ...DEFAULT_SOCIAL,
+        ...existingSocial,
+        ...body.social,
+      };
+    }
     if (body.bank) {
       settings.bank = { ...settings.bank, ...body.bank };
     }
@@ -109,7 +118,9 @@ export async function PATCH(req: Request) {
     );
 
     revalidateTag('settings');
+    revalidatePath('/', 'layout');
     revalidatePath('/');
+    revalidatePath('/deals');
     revalidatePath('/pages/size-guide');
     revalidatePath('/products', 'layout');
 

@@ -1,9 +1,14 @@
 import { unstable_cache } from 'next/cache';
 import { connectDB } from '@/lib/db';
 import { Settings } from '@/lib/models/Settings';
-import { DEFAULT_HERO, DEFAULT_RING_SIZES, type StoreSettingsData } from '@/lib/types';
+import {
+  DEFAULT_HERO,
+  DEFAULT_RING_SIZES,
+  DEFAULT_SOCIAL,
+  type StoreSettingsData,
+} from '@/lib/types';
 
-export { DEFAULT_HERO, DEFAULT_RING_SIZES };
+export { DEFAULT_HERO, DEFAULT_RING_SIZES, DEFAULT_SOCIAL };
 
 export const DEFAULT_SETTINGS: StoreSettingsData = {
   storeName: 'GSS Collection',
@@ -32,6 +37,7 @@ export const DEFAULT_SETTINGS: StoreSettingsData = {
     hours: 'Mon - Sat, 10:00 AM - 7:00 PM PKT',
     address: '',
   },
+  social: DEFAULT_SOCIAL,
   bank: {
     bankName: 'Meezan Bank Ltd',
     accountTitle: 'GSS Collection',
@@ -55,6 +61,7 @@ export async function loadSettings(): Promise<StoreSettingsData> {
   const serialized = JSON.parse(JSON.stringify(doc)) as Partial<StoreSettingsData>;
   const rawHero = serialized.hero;
   const rawSizes = serialized.ringSizes;
+  const rawSocial = serialized.social;
   const cleanRow = (r: { size: string; note?: string }) => ({
     size: String(r.size),
     note: typeof r.note === 'string' ? r.note : '',
@@ -63,6 +70,15 @@ export async function loadSettings(): Promise<StoreSettingsData> {
     ...DEFAULT_SETTINGS,
     ...serialized,
     contact: { ...DEFAULT_SETTINGS.contact, ...(serialized.contact || {}) },
+    social: {
+      tiktok: typeof rawSocial?.tiktok === 'string' ? rawSocial.tiktok : DEFAULT_SOCIAL.tiktok,
+      instagram:
+        typeof rawSocial?.instagram === 'string'
+          ? rawSocial.instagram
+          : DEFAULT_SOCIAL.instagram,
+      facebook:
+        typeof rawSocial?.facebook === 'string' ? rawSocial.facebook : DEFAULT_SOCIAL.facebook,
+    },
     bank: { ...DEFAULT_SETTINGS.bank, ...(serialized.bank || {}) },
     hero: {
       eyebrow: typeof rawHero?.eyebrow === 'string' ? rawHero.eyebrow : DEFAULT_HERO.eyebrow,

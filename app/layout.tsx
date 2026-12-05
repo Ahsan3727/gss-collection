@@ -11,7 +11,7 @@ import { getActiveDailyDeal } from '@/lib/deals';
 import { getStoreSettings } from '@/lib/settings';
 import { getSiteUrl } from '@/lib/env';
 import { formatDisplayPhone } from '@/lib/contact';
-import { getCategoryHref } from '@/lib/types';
+import { getCategoryHref, normalizeSocialUrl, type SocialPlatform } from '@/lib/types';
 
 const CartDrawer = dynamic(() => import('@/components/store/CartDrawer'));
 
@@ -42,8 +42,9 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  applicationName: 'GSS Collection',
   title: {
-    default: 'GSS Collection | Silver Rings & Natural Gemstones',
+    default: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
     template: '%s | GSS Collection',
   },
   description:
@@ -53,13 +54,18 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
+    locale: 'en_PK',
+    url: '/',
     siteName: 'GSS Collection',
-    title: 'GSS Collection | Silver Rings & Natural Gemstones',
+    title: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
     description:
       'Handcrafted 925 sterling silver ladies rings, gents rings, and untreated natural gemstones.',
   },
   twitter: {
     card: 'summary_large_image',
+    title: 'GSS Collection | 925 Sterling Silver Rings & Natural Gemstones',
+    description:
+      'Handcrafted 925 sterling silver ladies rings, gents rings, and untreated natural gemstones.',
   },
 };
 
@@ -90,14 +96,63 @@ export default async function RootLayout({
       targetType: cat.targetType,
     }));
   const phone = formatDisplayPhone(settings.contact.phone);
+  const storeName = settings.storeName || 'GSS Collection';
+  const sameAs = (['tiktok', 'instagram', 'facebook'] as SocialPlatform[])
+    .map((platform) => normalizeSocialUrl(settings.social?.[platform] || '', platform))
+    .filter((href): href is string => Boolean(href));
 
-  const orgJsonLd = {
+  const siteJsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: settings.storeName || 'GSS Collection',
-    url: siteUrl,
-    ...(phone ? { telephone: phone } : {}),
-    ...(settings.contact.email ? { email: settings.contact.email } : {}),
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${siteUrl}/#website`,
+        name: storeName,
+        alternateName: ['GSS', 'GSS Collection Pakistan'],
+        url: siteUrl,
+        inLanguage: 'en',
+        publisher: {
+          '@id': `${siteUrl}/#organization`,
+        },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: {
+            '@type': 'EntryPoint',
+            urlTemplate: `${siteUrl}/search?q={search_term_string}`,
+          },
+          'query-input': 'required name=search_term_string',
+        },
+      },
+      {
+        '@type': 'Organization',
+        '@id': `${siteUrl}/#organization`,
+        name: storeName,
+        alternateName: 'GSS',
+        url: siteUrl,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${siteUrl}/icons/512.png`,
+          width: 512,
+          height: 512,
+        },
+        image: `${siteUrl}/opengraph-image`,
+        description:
+          settings.tagline ||
+          'Handcrafted 925 sterling silver ladies rings, gents rings, and untreated natural gemstones.',
+        ...(phone ? { telephone: phone } : {}),
+        ...(settings.contact.email ? { email: settings.contact.email } : {}),
+        ...(settings.contact.address
+          ? {
+              address: {
+                '@type': 'PostalAddress',
+                streetAddress: settings.contact.address,
+                addressCountry: 'PK',
+              },
+            }
+          : {}),
+        ...(sameAs.length > 0 ? { sameAs } : {}),
+      },
+    ],
   };
 
   return (
@@ -111,7 +166,7 @@ export default async function RootLayout({
         </a>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
         />
         <CartProvider>
           <StoreHeaderShell

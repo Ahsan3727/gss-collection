@@ -18,7 +18,9 @@ import {
   HeroSettingsSchema,
   isSafeHeroImageUrl,
   isSafeHeroLinkHref,
+  normalizeSocialUrl,
   RingSizesConfigSchema,
+  SocialLinksSchema,
 } from '@/lib/types';
 
 describe('utility helpers (money, vitals, cart cookies, roles, useSave)', () => {
@@ -287,5 +289,39 @@ describe('utility helpers (money, vitals, cart cookies, roles, useSave)', () => 
       ],
     });
     expect(dupLadies.success).toBe(false);
+  });
+
+  it('normalizes TikTok, Instagram, and Facebook URLs/@handles safely and rejects untrusted links', () => {
+    expect(normalizeSocialUrl('vt.tiktok.com/ZSsUUhYPp/', 'tiktok')).toBe(
+      'https://vt.tiktok.com/ZSsUUhYPp/'
+    );
+    expect(normalizeSocialUrl('https://vt.tiktok.com/ZSsUUhYPp/', 'tiktok')).toBe(
+      'https://vt.tiktok.com/ZSsUUhYPp/'
+    );
+    expect(normalizeSocialUrl('@gss.collection', 'instagram')).toBe(
+      'https://www.instagram.com/gss.collection/'
+    );
+    expect(normalizeSocialUrl('facebook.com/gsscollection', 'facebook')).toBe(
+      'https://facebook.com/gsscollection'
+    );
+    expect(normalizeSocialUrl('', 'instagram')).toBe('');
+
+    expect(normalizeSocialUrl('javascript:alert(1)', 'instagram')).toBeNull();
+    expect(normalizeSocialUrl('//evil.example/gss', 'tiktok')).toBeNull();
+    expect(normalizeSocialUrl('https://evil.example/gsscollection', 'facebook')).toBeNull();
+
+    const parsed = SocialLinksSchema.safeParse({
+      tiktok: 'vt.tiktok.com/ZSsUUhYPp/',
+      instagram: '@gsscollection',
+      facebook: '',
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data).toEqual({
+        tiktok: 'https://vt.tiktok.com/ZSsUUhYPp/',
+        instagram: 'https://www.instagram.com/gsscollection/',
+        facebook: '',
+      });
+    }
   });
 });

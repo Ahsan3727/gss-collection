@@ -639,6 +639,11 @@ export async function seed() {
       hours: 'Mon - Sat, 10:00 AM - 7:00 PM PKT',
       address: '',
     },
+    social: {
+      tiktok: 'https://vt.tiktok.com/ZSsUUhYPp/',
+      instagram: '',
+      facebook: '',
+    },
     bank: {
       bankName: 'Meezan Bank Ltd',
       accountTitle: 'GSS Collection',

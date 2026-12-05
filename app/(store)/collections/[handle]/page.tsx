@@ -122,6 +122,11 @@ const BUILTIN_TITLES: Record<string, { title: string; subtitle: string; desc: st
         description: info.desc,
         url: info.redirectTo || `/collections/${handle}`,
       },
+      twitter: {
+        card: 'summary_large_image',
+        title: `${info.title} | GSS Collection`,
+        description: info.desc,
+      },
     };
   }
 
@@ -164,6 +169,19 @@ const BUILTIN_TITLES: Record<string, { title: string; subtitle: string; desc: st
       ],
     };
 
+    const itemListJsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: info.title,
+      numberOfItems: total,
+      itemListElement: products.map((product, index) => ({
+        '@type': 'ListItem',
+        position: (page - 1) * COLLECTION_PAGE_SIZE + index + 1,
+        url: `${siteUrl}/products/${product.handle}`,
+        name: product.title,
+      })),
+    };
+
     const stonesFilter = [
       { label: 'All Stones', value: '' },
       { label: 'Garnet', value: 'garnet' },
@@ -181,6 +199,10 @@ const BUILTIN_TITLES: Record<string, { title: string; subtitle: string; desc: st
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
         />
 
         <div className="border-b border-line pb-6 mb-8">

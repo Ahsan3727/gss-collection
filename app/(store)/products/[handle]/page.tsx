@@ -97,10 +97,14 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1))
       : undefined;
 
+  const productUrl = `${siteUrl}/products/${product.handle}`;
+
   const productJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
+    '@id': `${productUrl}#product`,
     name: product.title,
+    url: productUrl,
     image: (product.photos || []).map((p) => absoluteAssetUrl(siteUrl, p)),
     description: product.desc,
     sku: product.handle,
@@ -117,14 +121,22 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
             highPrice,
             offerCount: product.variants?.length || 1,
             availability: availabilityUrl,
-            url: `${siteUrl}/products/${product.handle}`,
+            itemCondition: 'https://schema.org/NewCondition',
+            url: productUrl,
+            seller: {
+              '@id': `${siteUrl}/#organization`,
+            },
           }
         : {
             '@type': 'Offer',
             priceCurrency: 'PKR',
             price: lowPrice,
             availability: availabilityUrl,
-            url: `${siteUrl}/products/${product.handle}`,
+            itemCondition: 'https://schema.org/NewCondition',
+            url: productUrl,
+            seller: {
+              '@id': `${siteUrl}/#organization`,
+            },
           },
     ...(reviewAvg
       ? {
@@ -133,6 +145,21 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
             ratingValue: reviewAvg,
             reviewCount: reviews.length,
           },
+          review: reviews.slice(0, 10).map((rev) => ({
+            '@type': 'Review',
+            author: {
+              '@type': 'Person',
+              name: rev.name,
+            },
+            datePublished: rev.createdAt,
+            reviewBody: rev.comment,
+            reviewRating: {
+              '@type': 'Rating',
+              ratingValue: rev.rating,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          })),
         }
       : {}),
   };

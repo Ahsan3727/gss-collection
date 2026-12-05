@@ -3,6 +3,7 @@ import Link from 'next/link';
 import DailyDealShowcase from '@/components/store/DailyDealShowcase';
 import { getActiveDailyDeal, getUpcomingScheduledDeals } from '@/lib/deals';
 import { formatPktDateTime } from '@/lib/deals-shared';
+import { getSiteUrl } from '@/lib/env';
 import { formatMoney } from '@/lib/money';
 
 export const revalidate = 60;
@@ -14,6 +15,19 @@ export const metadata: Metadata = {
   alternates: {
     canonical: '/deals',
   },
+  openGraph: {
+    type: 'website',
+    url: '/deals',
+    title: 'Daily Deal | GSS Collection',
+    description:
+      'Shop today’s limited-time handcrafted 925 sterling silver and natural gemstone offer from GSS Collection.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Daily Deal | GSS Collection',
+    description:
+      'Shop today’s limited-time handcrafted 925 sterling silver and natural gemstone offer from GSS Collection.',
+  },
 };
 
 export default async function DailyDealsPage() {
@@ -21,9 +35,22 @@ export default async function DailyDealsPage() {
     getActiveDailyDeal(),
     getUpcomingScheduledDeals(),
   ]);
+  const siteUrl = getSiteUrl();
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+      { '@type': 'ListItem', position: 2, name: 'Daily Deal', item: `${siteUrl}/deals` },
+    ],
+  };
 
   return (
     <div className="pb-16">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
       <div className="max-w-site mx-auto px-4 md:px-6 pt-10 md:pt-14 pb-2 border-b border-line">
         <span className="text-xs font-semibold tracking-[0.2em] uppercase text-ink-2 block mb-2">
           Limited Time Offer · PKT

@@ -23,7 +23,7 @@ import { Review } from '@/lib/models/Review';
 import { AuditLog } from '@/lib/models/AuditLog';
 import { Message } from '@/lib/models/Message';
 import { isAdminRole } from '@/lib/roles';
-import { DEFAULT_HERO, loadSettings } from '@/lib/settings';
+import { DEFAULT_HERO, DEFAULT_SOCIAL, loadSettings } from '@/lib/settings';
 
 import { POST as createOrder } from '@/app/api/orders/route';
 import { GET as trackOrder } from '@/app/api/orders/track/route';
@@ -439,14 +439,21 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     const discList = await getAdminDiscounts();
     expect((await discList.json()).discounts.length).toBeGreaterThanOrEqual(2);
 
-    // Legacy Settings docs without `hero` merge defaults cleanly in loadSettings()
+    // Legacy Settings docs without `hero` or `social` merge defaults cleanly in loadSettings()
     const legacyLoaded = await loadSettings();
     expect(legacyLoaded.hero?.headline).toBe(DEFAULT_HERO.headline);
     expect(legacyLoaded.hero?.imageUrl).toBe('');
+    expect(legacyLoaded.social?.tiktok).toBe(DEFAULT_SOCIAL.tiktok);
+    expect(legacyLoaded.social?.instagram).toBe('');
 
     const patchSettings = await patchAdminSettings(
       jsonRequest('http://localhost', 'PATCH', {
         freeShippingFrom: 18000,
+        social: {
+          tiktok: 'vt.tiktok.com/ZSsUUhYPp/',
+          instagram: '@gsscollection',
+          facebook: 'facebook.com/gsscollection',
+        },
         hero: {
           eyebrow: 'Limited Winter Release',
           headline: 'Bespoke Turquoise Signets',
@@ -461,6 +468,11 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     const readSettings = await getAdminSettings();
     const readJson = await readSettings.json();
     expect(readJson.settings.freeShippingFrom).toBe(18000);
+    expect(readJson.settings.social).toEqual({
+      tiktok: 'https://vt.tiktok.com/ZSsUUhYPp/',
+      instagram: 'https://www.instagram.com/gsscollection/',
+      facebook: 'https://facebook.com/gsscollection',
+    });
     expect(readJson.settings.hero.headline).toBe('Bespoke Turquoise Signets');
     expect(readJson.settings.hero.imageUrl).toBe(
       'https://res.cloudinary.com/demo/image/upload/v1/winter-hero.jpg'
@@ -469,6 +481,16 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     const updatedLoaded = await loadSettings();
     expect(updatedLoaded.hero?.eyebrow).toBe('Limited Winter Release');
     expect(updatedLoaded.hero?.linkHref).toBe('/collections/gents');
+    expect(updatedLoaded.social?.instagram).toBe('https://www.instagram.com/gsscollection/');
+
+    const badSocialRes = await patchAdminSettings(
+      jsonRequest('http://localhost', 'PATCH', {
+        social: {
+          instagram: 'https://untrusted.example.com/fake',
+        },
+      })
+    );
+    expect(badSocialRes.status).toBe(400);
 
     // Untrusted external hero image domains and empty headlines are rejected
     const badImageRes = await patchAdminSettings(

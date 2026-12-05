@@ -3,14 +3,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { uploadAdminImage } from '@/lib/client-image';
 import { useSave } from '@/lib/use-save';
-import { DEFAULT_HERO, HERO_LIMITS, type HeroSettings, type StoreSettingsData } from '@/lib/types';
+import {
+  DEFAULT_HERO,
+  DEFAULT_SOCIAL,
+  HERO_LIMITS,
+  type HeroSettings,
+  type SocialLinks,
+  type StoreSettingsData,
+} from '@/lib/types';
 
-function withHeroDefaults(settings: StoreSettingsData): StoreSettingsData & { hero: HeroSettings } {
+function withHeroDefaults(
+  settings: StoreSettingsData
+): StoreSettingsData & { hero: HeroSettings; social: SocialLinks } {
   return {
     ...settings,
     hero: {
       ...DEFAULT_HERO,
       ...(settings.hero || {}),
+    },
+    social: {
+      ...DEFAULT_SOCIAL,
+      ...(settings.social || {}),
     },
   };
 }
@@ -89,6 +102,11 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
           phone: form.contact.phone.trim(),
           hours: form.contact.hours.trim(),
           address: form.contact.address.trim(),
+        },
+        social: {
+          tiktok: (form.social.tiktok || '').trim(),
+          instagram: (form.social.instagram || '').trim(),
+          facebook: (form.social.facebook || '').trim(),
         },
         bank: {
           bankName: form.bank.bankName.trim(),
@@ -463,6 +481,66 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
               onChange={(e) => {
                 reset();
                 setForm({ ...form, contact: { ...form.contact, address: e.target.value } });
+              }}
+              className={inputClass}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Social Media & Google Brand Links */}
+      <div className="bg-white border border-line p-5 md:p-6 space-y-4">
+        <div className="border-b border-line pb-2">
+          <h2 className="font-display text-lg font-medium">Social Media &amp; Search Identity</h2>
+          <p className="text-xs text-ink-2 mt-1">
+            Links appear in the storefront footer and Google&apos;s Organization schema (sameAs) to verify GSS Collection across search results. Accepts a full link, domain path, or @handle.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="st-tiktok" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+              TikTok
+            </label>
+            <input
+              id="st-tiktok"
+              type="text"
+              placeholder="https://vt.tiktok.com/..."
+              value={form.social.tiktok}
+              onChange={(e) => {
+                reset();
+                setForm({ ...form, social: { ...form.social, tiktok: e.target.value } });
+              }}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="st-instagram" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+              Instagram
+            </label>
+            <input
+              id="st-instagram"
+              type="text"
+              placeholder="@gsscollection or full URL"
+              value={form.social.instagram}
+              onChange={(e) => {
+                reset();
+                setForm({ ...form, social: { ...form.social, instagram: e.target.value } });
+              }}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label htmlFor="st-facebook" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+              Facebook
+            </label>
+            <input
+              id="st-facebook"
+              type="text"
+              placeholder="facebook.com/yourpage or @handle"
+              value={form.social.facebook}
+              onChange={(e) => {
+                reset();
+                setForm({ ...form, social: { ...form.social, facebook: e.target.value } });
               }}
               className={inputClass}
             />

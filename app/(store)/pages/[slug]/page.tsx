@@ -31,11 +31,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!page) {
     return { title: 'Page Not Found' };
   }
+  const description = page.metaDesc || `Learn about ${page.title} at GSS Collection.`;
   return {
     title: page.title,
-    description: page.metaDesc || `Learn about ${page.title} at GSS Collection.`,
+    description,
     alternates: {
       canonical: `/pages/${page.slug}`,
+    },
+    openGraph: {
+      type: 'website',
+      title: `${page.title} | GSS Collection`,
+      description,
+      url: `/pages/${page.slug}`,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${page.title} | GSS Collection`,
+      description,
     },
   };
 }
