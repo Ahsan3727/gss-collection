@@ -15,11 +15,16 @@ export const dynamic = 'force-dynamic';
 
 const STATUSES = ['active', 'draft', 'archived'];
 
-export default async function AdminEditProductPage({ params }: { params: { id: string } }) {
+export default async function AdminEditProductPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   await requireAdminPage();
+  const { id } = await params;
   await connectDB();
   const [product, categories, kinds, settings] = await Promise.all([
-    Product.findOne(productLookup(params.id)).lean() as Promise<ProductRecord | null>,
+    Product.findOne(productLookup(id)).lean() as Promise<ProductRecord | null>,
     loadCategories(true),
     loadKinds(true),
     loadSettings(),

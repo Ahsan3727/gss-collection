@@ -155,7 +155,7 @@ describe('Daily Deals API, Storefront Hydration, Promo Rules & Atomic Claim Lock
 
     const badObjIdPatch = await patchDeal(
       jsonReq('http://localhost', 'PATCH', {}),
-      { params: { id: 'bad-id' } }
+      { params: Promise.resolve({ id: 'bad-id' }) }
     );
     expect(badObjIdPatch.status).toBe(400);
 
@@ -301,7 +301,7 @@ describe('Daily Deals API, Storefront Hydration, Promo Rules & Atomic Claim Lock
     // Cancelling the first deal order restores both stock & deal claims cleanly
     const cancelRes = await patchAdminOrder(
       jsonReq('http://localhost', 'PATCH', { fulfil: 'cancelled' }),
-      { params: { id: validOrderJson.orderNo } }
+      { params: Promise.resolve({ id: validOrderJson.orderNo }) }
     );
     expect(cancelRes.status).toBe(200);
     const reloadedDeal = await DailyDeal.findById(dealDoc._id).lean();
@@ -318,7 +318,7 @@ describe('Daily Deals API, Storefront Hydration, Promo Rules & Atomic Claim Lock
         mode: 'rotation',
         active: true,
       }),
-      { params: { id: String(dealDoc._id) } }
+      { params: Promise.resolve({ id: String(dealDoc._id) }) }
     );
     expect(patchRes.status).toBe(200);
     const rotOrder = await createOrder(
@@ -339,7 +339,7 @@ describe('Daily Deals API, Storefront Hydration, Promo Rules & Atomic Claim Lock
     expect(rotOrderDoc?.subtotal).toBe(13500);
 
     const delRes = await deleteDeal(new Request('http://localhost'), {
-      params: { id: String(dealDoc._id) },
+      params: Promise.resolve({ id: String(dealDoc._id) }),
     });
     expect(delRes.status).toBe(200);
     expect(await getActiveDailyDeal()).toBeNull();

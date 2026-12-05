@@ -21,7 +21,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 interface AdminProductsPageProps {
-  searchParams?: { status?: string; cat?: string; q?: string; page?: string };
+  searchParams?: Promise<{ status?: string; cat?: string; q?: string; page?: string }>;
 }
 
 function buildProductsHref(opts: { status?: string; cat?: string; q?: string; page?: number }) {
@@ -36,10 +36,11 @@ function buildProductsHref(opts: { status?: string; cat?: string; q?: string; pa
 
 export default async function AdminProductsPage({ searchParams }: AdminProductsPageProps) {
   await requireAdminPage();
-  const statusFilter = searchParams?.status || 'all';
-  const catFilter = (searchParams?.cat || 'all').toLowerCase();
-  const queryParam = (searchParams?.q || '').trim();
-  const page = Math.max(1, parseInt(searchParams?.page || '1', 10) || 1);
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const statusFilter = resolvedSearchParams?.status || 'all';
+  const catFilter = (resolvedSearchParams?.cat || 'all').toLowerCase();
+  const queryParam = (resolvedSearchParams?.q || '').trim();
+  const page = Math.max(1, parseInt(resolvedSearchParams?.page || '1', 10) || 1);
 
   await connectDB();
   const query: Record<string, unknown> = {};

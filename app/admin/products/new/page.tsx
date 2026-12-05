@@ -10,10 +10,11 @@ export const dynamic = 'force-dynamic';
 export default async function AdminNewProductPage({
   searchParams,
 }: {
-  searchParams?: { cat?: string };
+  searchParams?: Promise<{ cat?: string }>;
 }) {
   await requireAdminPage();
-  const [categories, kinds, settings] = await Promise.all([
+  const [resolvedSearchParams, categories, kinds, settings] = await Promise.all([
+    searchParams ?? Promise.resolve(undefined),
     loadCategories(true),
     loadKinds(true),
     loadSettings(),
@@ -42,7 +43,7 @@ export default async function AdminNewProductPage({
         mode="create"
         categories={categoryOptions}
         kinds={kinds}
-        initialCat={searchParams?.cat?.toLowerCase().trim()}
+        initialCat={resolvedSearchParams?.cat?.toLowerCase().trim()}
         ringSizes={settings.ringSizes}
       />
     </div>

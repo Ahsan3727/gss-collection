@@ -14,13 +14,14 @@ import type { OrderItemRecord, OrderRecord } from '@/lib/types';
 export const dynamic = 'force-dynamic';
 
 interface OrderConfirmationProps {
-  params: { orderNo: string };
-  searchParams: { t?: string };
+  params: Promise<{ orderNo: string }>;
+  searchParams: Promise<{ t?: string }>;
 }
 
 export async function generateMetadata({ params }: OrderConfirmationProps): Promise<Metadata> {
+  const { orderNo } = await params;
   return {
-    title: `Order ${params.orderNo} Confirmed`,
+    title: `Order ${orderNo} Confirmed`,
     robots: { index: false, follow: false },
   };
 }
@@ -29,8 +30,8 @@ export default async function OrderConfirmationPage({
   params,
   searchParams,
 }: OrderConfirmationProps) {
-  const { orderNo } = params;
-  const token = searchParams.t;
+  const [{ orderNo }, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const token = resolvedSearchParams.t;
 
   await connectDB();
   const orderDoc = await Order.findOne({ orderNo: orderNo.toUpperCase() }).lean();

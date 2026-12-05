@@ -11,14 +11,12 @@ import { getStoreSettings } from '@/lib/settings';
 import { getSiteUrl } from '@/lib/env';
 import { totalProductStock } from '@/lib/pricing';
 
-const ProductReviews = dynamic(() => import('@/components/store/ProductReviews'), {
-  ssr: false,
-});
+const ProductReviews = dynamic(() => import('@/components/store/ProductReviews'));
 
 export const revalidate = 300;
 
 interface ProductPageProps {
-  params: { handle: string };
+  params: Promise<{ handle: string }>;
 }
 
 function absoluteAssetUrl(siteUrl: string, path: string): string {
@@ -29,7 +27,8 @@ function absoluteAssetUrl(siteUrl: string, path: string): string {
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
-  const product = await getProductByHandle(params.handle);
+  const { handle } = await params;
+  const product = await getProductByHandle(handle);
   if (!product) {
     return { title: 'Piece Not Found' };
   }
@@ -60,7 +59,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 }
 
 export default async function ProductDetailPage({ params }: ProductPageProps) {
-  const product = await getProductByHandle(params.handle);
+  const { handle } = await params;
+  const product = await getProductByHandle(handle);
 
   if (!product) {
     notFound();

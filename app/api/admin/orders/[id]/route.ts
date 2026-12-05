@@ -13,13 +13,14 @@ import { AdminOrderPatchSchema } from '@/lib/schemas';
 import { parseJsonBody } from '@/lib/http';
 import { clientIpFromRequest } from '@/lib/ratelimit';
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
+    const { id } = await params;
     await connectDB();
-    const order = await Order.findOne(orderLookup(params.id)).lean();
+    const order = await Order.findOne(orderLookup(id)).lean();
 
     if (!order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
@@ -32,11 +33,12 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   }
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
+    const { id } = await params;
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
     const parsed = AdminOrderPatchSchema.safeParse(bodyResult.data);
@@ -50,7 +52,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     const { fulfil, payStatus, trackingCarrier, trackingNumber, adminNote } = parsed.data;
 
     await connectDB();
-    const order = await Order.findOne(orderLookup(params.id));
+    const order = await Order.findOne(orderLookup(id));
 
     if (!order) {
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });

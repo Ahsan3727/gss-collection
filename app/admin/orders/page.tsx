@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const PAGE_LIMIT = 25;
 
 interface OrdersPageProps {
-  searchParams?: { status?: string; q?: string; page?: string };
+  searchParams?: Promise<{ status?: string; q?: string; page?: string }>;
 }
 
 function buildOrdersHref(opts: { status?: string; q?: string; page?: number }) {
@@ -26,9 +26,10 @@ function buildOrdersHref(opts: { status?: string; q?: string; page?: number }) {
 
 export default async function AdminOrdersPage({ searchParams }: OrdersPageProps) {
   await requireAdminPage();
-  const statusFilter = searchParams?.status || 'all';
-  const queryParam = (searchParams?.q || '').trim();
-  const page = Math.max(1, parseInt(searchParams?.page || '1', 10) || 1);
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const statusFilter = resolvedSearchParams?.status || 'all';
+  const queryParam = (resolvedSearchParams?.q || '').trim();
+  const page = Math.max(1, parseInt(resolvedSearchParams?.page || '1', 10) || 1);
 
   await connectDB();
   const query: Record<string, unknown> = {};

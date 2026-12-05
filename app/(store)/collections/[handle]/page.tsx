@@ -14,8 +14,8 @@ import { getSiteUrl } from '@/lib/env';
 export const revalidate = 300;
 
 interface CollectionPageProps {
-  params: { handle: string };
-  searchParams?: { stone?: string; sort?: string; page?: string };
+  params: Promise<{ handle: string }>;
+  searchParams?: Promise<{ stone?: string; sort?: string; page?: string }>;
 }
 
 const BUILTIN_TITLES: Record<string, { title: string; subtitle: string; desc: string }> = {
@@ -105,7 +105,8 @@ const BUILTIN_TITLES: Record<string, { title: string; subtitle: string; desc: st
   }
 
   export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
-    const handle = params.handle.toLowerCase();
+    const { handle: rawHandle } = await params;
+    const handle = rawHandle.toLowerCase();
     const info = await resolveCollectionMeta(handle);
     if (!info) {
       return { title: 'Collection Not Found' };
@@ -125,7 +126,11 @@ const BUILTIN_TITLES: Record<string, { title: string; subtitle: string; desc: st
   }
 
   export default async function CollectionPage({ params, searchParams }: CollectionPageProps) {
-    const handle = params.handle.toLowerCase();
+    const [{ handle: rawHandle }, resolvedSearchParams] = await Promise.all([
+      params,
+      searchParams ?? Promise.resolve(undefined),
+    ]);
+    const handle = rawHandle.toLowerCase();
     const info = await resolveCollectionMeta(handle);
 
     if (!info) {
@@ -135,9 +140,9 @@ const BUILTIN_TITLES: Record<string, { title: string; subtitle: string; desc: st
       redirect(info.redirectTo);
     }
 
-    const activeStone = searchParams?.stone?.trim() || '';
-    const activeSort = searchParams?.sort || 'newest';
-    const currentPage = Math.max(1, parseInt(searchParams?.page || '1', 10) || 1);
+    const activeStone = resolvedSearchParams?.stone?.trim() || '';
+    const activeSort = resolvedSearchParams?.sort || 'newest';
+    const currentPage = Math.max(1, parseInt(resolvedSearchParams?.page || '1', 10) || 1);
 
     const [{ products, total, page, totalPages }, guidePage] = await Promise.all([
       getCollectionProducts(handle, activeStone, activeSort, currentPage, COLLECTION_PAGE_SIZE),

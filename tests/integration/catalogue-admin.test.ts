@@ -146,7 +146,7 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
     expect(listRes.status).toBe(200);
     expect((await listRes.json()).products).toHaveLength(1);
 
-    const singleRes = await getProduct(new Request('http://localhost'), { params: { id: productId } });
+    const singleRes = await getProduct(new Request('http://localhost'), { params: Promise.resolve({ id: productId }) });
     expect(singleRes.status).toBe(200);
 
     // Catalogue SSR helpers
@@ -192,18 +192,18 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
         status: 'draft',
         handle: 'royal-garnet-draft',
       }),
-      { params: { id: productId } }
+      { params: Promise.resolve({ id: productId }) }
     );
     expect(patchRes.status).toBe(200);
 
     mockSessionState.session = null;
-    const draftHidden = await getProduct(new Request('http://localhost'), { params: { id: productId } });
+    const draftHidden = await getProduct(new Request('http://localhost'), { params: Promise.resolve({ id: productId }) });
     expect(draftHidden.status).toBe(404);
 
     mockSessionState.session = {
       user: { id: 'a1', email: 'admin@gsscollection.pk', name: 'Admin', role: 'admin' },
     };
-    const archiveRes = await archiveProduct(new Request('http://localhost'), { params: { id: productId } });
+    const archiveRes = await archiveProduct(new Request('http://localhost'), { params: Promise.resolve({ id: productId }) });
     expect(archiveRes.status).toBe(200);
   });
 
@@ -237,7 +237,7 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
     const pList = await listPages();
     expect((await pList.json()).pages).toHaveLength(1);
 
-    const pGet = await getPage(new Request('http://localhost'), { params: { slug: 'care-guide' } });
+    const pGet = await getPage(new Request('http://localhost'), { params: Promise.resolve({ slug: 'care-guide' }) });
     expect(pGet.status).toBe(200);
 
     const pPatch = await patchPage(
@@ -246,7 +246,7 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
         title: 'Silver Care Guide Updated',
         body: 'Store in an airtight pouch away from humidity.',
       }),
-      { params: { slug: 'care-guide' } }
+      { params: Promise.resolve({ slug: 'care-guide' }) }
     );
     expect(pPatch.status).toBe(200);
 
@@ -264,13 +264,13 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
     expect(await getApprovedReviews('p1')).toHaveLength(0);
 
     const revApprove = await patchReview(jsonReq('http://localhost', 'PATCH', { approved: true }), {
-      params: { id: rev._id.toString() },
+      params: Promise.resolve({ id: rev._id.toString() }),
     });
     expect(revApprove.status).toBe(200);
     expect(await getApprovedReviews('p1')).toHaveLength(1);
 
     const revDelete = await deleteReview(new Request('http://localhost'), {
-      params: { id: rev._id.toString() },
+      params: Promise.resolve({ id: rev._id.toString() }),
     });
     expect(revDelete.status).toBe(200);
 
@@ -512,7 +512,7 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
 
     // Block deleting category while products still belong to it
     const delBlocked = await deleteCategory(new Request('http://localhost'), {
-      params: { slug: 'silver-bracelets' },
+      params: Promise.resolve({ slug: 'silver-bracelets' }),
     });
     expect(delBlocked.status).toBe(409);
 
@@ -527,7 +527,7 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
         homeKindFilter: 'all',
         sortOrder: 4,
       }),
-      { params: { slug: 'silver-bracelets' } }
+      { params: Promise.resolve({ slug: 'silver-bracelets' }) }
     );
     expect(patchCatRes.status).toBe(200);
 
@@ -552,11 +552,11 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
         status: 'active',
         stock: { 'turquoise:adj': 3 },
       }),
-      { params: { id: createdProductId } }
+      { params: Promise.resolve({ id: createdProductId }) }
     );
 
     const delOk = await deleteCategory(new Request('http://localhost'), {
-      params: { slug: 'artisan-cuffs' },
+      params: Promise.resolve({ slug: 'artisan-cuffs' }),
     });
     expect(delOk.status).toBe(200);
   });
@@ -628,7 +628,7 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
         title: 'Ring Size Chart',
         body: 'Updated sizing table.',
       }),
-      { params: { slug: 'size-guide' } }
+      { params: Promise.resolve({ slug: 'size-guide' }) }
     );
     expect(renamePageRes.status).toBe(200);
 
@@ -642,12 +642,12 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
     };
 
     const badRevPatch = await patchReview(jsonReq('http://localhost', 'PATCH', { approved: true }), {
-      params: { id: 'bad-id' },
+      params: Promise.resolve({ id: 'bad-id' }),
     });
     expect(badRevPatch.status).toBe(400);
 
     const badRevDel = await deleteReview(new Request('http://localhost'), {
-      params: { id: 'bad-id' },
+      params: Promise.resolve({ id: 'bad-id' }),
     });
     expect(badRevDel.status).toBe(400);
 

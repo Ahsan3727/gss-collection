@@ -9,7 +9,7 @@ import RingSizeTable from '@/components/store/RingSizeTable';
 export const revalidate = 3600;
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 function RingSizeChart({ title, rows }: { title: string; rows: RingSizeEntry[] }) {
@@ -26,7 +26,8 @@ function RingSizeChart({ title, rows }: { title: string; rows: RingSizeEntry[] }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const page = await getStaticPageBySlug(params.slug);
+  const { slug } = await params;
+  const page = await getStaticPageBySlug(slug);
   if (!page) {
     return { title: 'Page Not Found' };
   }
@@ -40,9 +41,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function StaticContentPage({ params }: PageProps) {
-  const isSizeGuide = params.slug === 'size-guide';
+  const { slug } = await params;
+  const isSizeGuide = slug === 'size-guide';
   const [page, settings] = await Promise.all([
-    getStaticPageBySlug(params.slug),
+    getStaticPageBySlug(slug),
     isSizeGuide ? getStoreSettings() : Promise.resolve(null),
   ]);
 

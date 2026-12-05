@@ -396,7 +396,7 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     expect(isAdminRole('customer')).toBe(false);
     expect(isAdminRole('admin')).toBe(true);
 
-    const unauth = await getAdminOrder(new Request('http://localhost'), { params: { id: orderNo } });
+    const unauth = await getAdminOrder(new Request('http://localhost'), { params: Promise.resolve({ id: orderNo }) });
     expect(unauth.status).toBe(401);
 
     // 5. Non-admin authenticated user -> 403
@@ -405,7 +405,7 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     };
     const forbidden = await patchAdminOrder(
       jsonRequest('http://localhost', 'PATCH', { fulfil: 'cancelled' }),
-      { params: { id: orderNo } }
+      { params: Promise.resolve({ id: orderNo }) }
     );
     expect(forbidden.status).toBe(403);
 
@@ -415,7 +415,7 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     };
     const cancelRes = await patchAdminOrder(
       jsonRequest('http://localhost', 'PATCH', { fulfil: 'cancelled', payStatus: 'refunded' }),
-      { params: { id: orderNo } }
+      { params: Promise.resolve({ id: orderNo }) }
     );
     expect(cancelRes.status).toBe(200);
 
@@ -426,7 +426,7 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     // Repeat cancel must NOT double-restore stock
     await patchAdminOrder(
       jsonRequest('http://localhost', 'PATCH', { fulfil: 'cancelled' }),
-      { params: { id: orderNo } }
+      { params: Promise.resolve({ id: orderNo }) }
     );
     const pRepeat = await Product.findOne({ id: 'ring-1' }).lean();
     expect(pRepeat?.variants.find((v) => v.stone === 'garnet' && v.size === '7')?.stock).toBe(3);

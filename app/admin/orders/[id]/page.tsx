@@ -7,13 +7,14 @@ import OrderDetailClient from '@/components/admin/OrderDetailClient';
 export const dynamic = 'force-dynamic';
 
 interface OrderPageProps {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export default async function AdminOrderDetailPage({ params }: OrderPageProps) {
   await requireAdminPage();
+  const { id } = await params;
   await connectDB();
-  const order = await Order.findOne(orderLookup(params.id)).lean();
+  const order = await Order.findOne(orderLookup(id)).lean();
 
   if (!order) {
     notFound();

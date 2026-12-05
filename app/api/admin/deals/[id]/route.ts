@@ -21,11 +21,12 @@ function isValidObjectId(id: string): boolean {
   return mongoose.Types.ObjectId.isValid(id) && String(new mongoose.Types.ObjectId(id)) === id;
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  if (!isValidObjectId(params.id)) {
+  const { id } = await params;
+  if (!isValidObjectId(id)) {
     return NextResponse.json({ error: 'Invalid deal ID' }, { status: 400 });
   }
 
@@ -43,7 +44,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
 
     await connectDB();
     const [deal, product] = await Promise.all([
-      DailyDeal.findById(params.id),
+      DailyDeal.findById(id),
       Product.findOne({
         $or: [{ id: parsed.data.productId }, { handle: parsed.data.productId.toLowerCase() }],
       }).lean(),
@@ -108,17 +109,18 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  if (!isValidObjectId(params.id)) {
+  const { id } = await params;
+  if (!isValidObjectId(id)) {
     return NextResponse.json({ error: 'Invalid deal ID' }, { status: 400 });
   }
 
   try {
     await connectDB();
-    const deleted = await DailyDeal.findByIdAndDelete(params.id);
+    const deleted = await DailyDeal.findByIdAndDelete(id);
     if (!deleted) {
       return NextResponse.json({ error: 'Daily deal not found' }, { status: 404 });
     }

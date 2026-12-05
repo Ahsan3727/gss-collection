@@ -19,12 +19,13 @@ async function countReferences(slug: string) {
   return { productCount, categoryCount };
 }
 
-export async function PATCH(req: Request, { params }: { params: { slug: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
-    const lookupSlug = decodeURIComponent(params.slug).toLowerCase().trim();
+    const { slug } = await params;
+    const lookupSlug = decodeURIComponent(slug).toLowerCase().trim();
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
 
@@ -85,12 +86,13 @@ export async function PATCH(req: Request, { params }: { params: { slug: string }
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { slug: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
-    const lookupSlug = decodeURIComponent(params.slug).toLowerCase().trim();
+    const { slug } = await params;
+    const lookupSlug = decodeURIComponent(slug).toLowerCase().trim();
     await ensureKinds();
 
     const kind = await Kind.findOne({ slug: lookupSlug });

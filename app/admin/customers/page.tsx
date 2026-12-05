@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const PAGE_LIMIT = 25;
 
 interface CustomersPageProps {
-  searchParams?: { q?: string; page?: string };
+  searchParams?: Promise<{ q?: string; page?: string }>;
 }
 
 interface CustomersPageResult {
@@ -97,8 +97,9 @@ function buildCustomersHref(opts: { q?: string; page?: number }) {
 
 export default async function AdminCustomersPage({ searchParams }: CustomersPageProps) {
   await requireAdminPage();
-  const queryParam = (searchParams?.q || '').trim();
-  const requestedPage = Math.max(1, parseInt(searchParams?.page || '1', 10) || 1);
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const queryParam = (resolvedSearchParams?.q || '').trim();
+  const requestedPage = Math.max(1, parseInt(resolvedSearchParams?.page || '1', 10) || 1);
 
   let data: CustomersPageResult = { customers: [], total: 0 };
   let loadError = '';

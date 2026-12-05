@@ -13,9 +13,7 @@ import { getSiteUrl } from '@/lib/env';
 import { formatDisplayPhone } from '@/lib/contact';
 import { getCategoryHref } from '@/lib/types';
 
-const CartDrawer = dynamic(() => import('@/components/store/CartDrawer'), {
-  ssr: false,
-});
+const CartDrawer = dynamic(() => import('@/components/store/CartDrawer'));
 
 const inter = localFont({
   src: './fonts/inter-latin.woff2',

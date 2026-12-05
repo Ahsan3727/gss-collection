@@ -11,13 +11,14 @@ import { clientIpFromRequest } from '@/lib/ratelimit';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(_req: Request, { params }: { params: { slug: string } }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
+    const { slug } = await params;
     await connectDB();
-    const page = await Page.findOne({ slug: params.slug }).lean();
+    const page = await Page.findOne({ slug }).lean();
     if (!page) {
       return NextResponse.json({ error: 'Page not found' }, { status: 404 });
     }
@@ -28,11 +29,12 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
   }
 }
 
-export async function PATCH(req: Request, { params }: { params: { slug: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
+    const { slug } = await params;
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
     const parsed = parsePageWrite(bodyResult.data);
@@ -41,7 +43,7 @@ export async function PATCH(req: Request, { params }: { params: { slug: string }
     }
 
     await connectDB();
-    const page = await Page.findOne({ slug: params.slug });
+    const page = await Page.findOne({ slug });
     if (!page) {
       return NextResponse.json({ error: 'Page not found' }, { status: 404 });
     }

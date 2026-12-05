@@ -10,11 +10,12 @@ import { clientIpFromRequest } from '@/lib/ratelimit';
 
 export const dynamic = 'force-dynamic';
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  if (!mongoose.isValidObjectId(params.id)) {
+  const { id } = await params;
+  if (!mongoose.isValidObjectId(id)) {
     return NextResponse.json({ error: 'Invalid review ID' }, { status: 400 });
   }
 
@@ -26,7 +27,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     await connectDB();
 
     const review = await Review.findByIdAndUpdate(
-      params.id,
+      id,
       { approved: Boolean(approved) },
       { new: true }
     );
@@ -36,7 +37,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       auth.user.email,
       'review_moderate',
       'Review',
-      params.id,
+      id,
       { approved: review.approved, productId: review.productId },
       clientIpFromRequest(req)
     );
@@ -49,17 +50,18 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
-  if (!mongoose.isValidObjectId(params.id)) {
+  const { id } = await params;
+  if (!mongoose.isValidObjectId(id)) {
     return NextResponse.json({ error: 'Invalid review ID' }, { status: 400 });
   }
 
   try {
     await connectDB();
-    const deleted = await Review.findByIdAndDelete(params.id);
+    const deleted = await Review.findByIdAndDelete(id);
     if (!deleted) {
       return NextResponse.json({ error: 'Review not found' }, { status: 404 });
     }
@@ -68,7 +70,7 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
       auth.user.email,
       'review_delete',
       'Review',
-      params.id,
+      id,
       { productId: deleted.productId },
       clientIpFromRequest(req)
     );

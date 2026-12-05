@@ -93,7 +93,7 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
     expect(seedJson.kinds.every((k: { system: boolean }) => k.system === true)).toBe(true);
 
     // Built-in kinds cannot be deleted
-    const delBuiltin = await deleteKind(new Request('http://localhost'), { params: { slug: 'ring' } });
+    const delBuiltin = await deleteKind(new Request('http://localhost'), { params: Promise.resolve({ slug: 'ring' }) });
     expect(delBuiltin.status).toBe(400);
 
     // Create custom list-mode kind "necklace"
@@ -200,7 +200,7 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
         detailNote: '',
         active: false,
       }),
-      { params: { slug: 'necklace' } }
+      { params: Promise.resolve({ slug: 'necklace' }) }
     );
     expect(patchRes.status).toBe(200);
     const patched = (await patchRes.json()).kind;
@@ -242,7 +242,7 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
         status: 'active',
         stock: { 'onyx:18': 3 },
       }),
-      { params: { id: 'silver-curb-necklace' } }
+      { params: Promise.resolve({ id: 'silver-curb-necklace' }) }
     );
     expect(editExistingSameKind.status).toBe(200);
 
@@ -251,7 +251,7 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
     expect(inactiveProductDetail?.kindInfo?.cardLabel).toBe('Solid Silver Chain');
 
     // Delete blocked while product references it (409)
-    const delWithProd = await deleteKind(new Request('http://localhost'), { params: { slug: 'necklace' } });
+    const delWithProd = await deleteKind(new Request('http://localhost'), { params: Promise.resolve({ slug: 'necklace' }) });
     expect(delWithProd.status).toBe(409);
 
     // Reassign product away from "necklace" -> delete still blocked by category reference (409)
@@ -269,10 +269,10 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
         status: 'active',
         stock: { 'onyx:adj': 3 },
       }),
-      { params: { id: 'silver-curb-necklace' } }
+      { params: Promise.resolve({ id: 'silver-curb-necklace' }) }
     );
 
-    const delWithCat = await deleteKind(new Request('http://localhost'), { params: { slug: 'necklace' } });
+    const delWithCat = await deleteKind(new Request('http://localhost'), { params: Promise.resolve({ slug: 'necklace' }) });
     expect(delWithCat.status).toBe(409);
 
     // Update category away from "necklace" -> delete now succeeds
@@ -283,10 +283,10 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
         defaultKind: 'bracelet',
         homeKindFilter: 'all',
       }),
-      { params: { slug: 'chains' } }
+      { params: Promise.resolve({ slug: 'chains' }) }
     );
 
-    const delOk = await deleteKind(new Request('http://localhost'), { params: { slug: 'necklace' } });
+    const delOk = await deleteKind(new Request('http://localhost'), { params: Promise.resolve({ slug: 'necklace' }) });
     expect(delOk.status).toBe(200);
 
     // Built-in active rule: keep at least one active kind
@@ -298,7 +298,7 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
           fixedSize: s === 'ring' ? '' : 'adj',
           active: false,
         }),
-        { params: { slug: s } }
+        { params: Promise.resolve({ slug: s }) }
       );
     }
     const lastActiveBlock = await patchKind(
@@ -308,7 +308,7 @@ describe('Dynamic Product Kinds API & Storefront Hydration', () => {
         fixedSize: 'one',
         active: false,
       }),
-      { params: { slug: 'stone' } }
+      { params: Promise.resolve({ slug: 'stone' }) }
     );
     expect(lastActiveBlock.status).toBe(400);
     expect(DEFAULT_RING_SIZES.ladies.length).toBeGreaterThan(0);

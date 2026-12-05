@@ -21,10 +21,11 @@ import type { ProductRecord } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await params;
     await connectDB();
-    const product = await Product.findOne(productLookup(params.id)).lean();
+    const product = await Product.findOne(productLookup(id)).lean();
 
     if (!product) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
@@ -46,11 +47,12 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   }
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
   if ('errorResponse' in auth) return auth.errorResponse;
 
   try {
+    const { id } = await params;
     const bodyResult = await parseJsonBody(req);
     if ('errorResponse' in bodyResult) return bodyResult.errorResponse;
 
@@ -58,7 +60,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     await ensureCategories();
     const [allKinds, product] = await Promise.all([
       loadKinds(true),
-      Product.findOne(productLookup(params.id)),
+      Product.findOne(productLookup(id)),
     ]);
 
     if (!product) {
@@ -168,13 +170,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     }
   }
 
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
     const auth = await requireAdminApi();
     if ('errorResponse' in auth) return auth.errorResponse;
 
     try {
+      const { id } = await params;
       await connectDB();
-      const product = await Product.findOne(productLookup(params.id));
+      const product = await Product.findOne(productLookup(id));
 
       if (!product) {
         return NextResponse.json({ error: 'Product not found' }, { status: 404 });
