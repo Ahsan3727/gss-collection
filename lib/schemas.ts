@@ -108,10 +108,31 @@ export const AdminOrderPatchSchema = z.object({
   adminNote: z.string().max(500).optional(),
 });
 
-export const AdminPasswordChangeSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required'),
-  newPassword: z
-    .string()
-    .min(8, 'New password must be at least 8 characters')
-    .max(128, 'New password must be 128 characters or fewer'),
-});
+export const AdminPasswordChangeSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newEmail: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Please enter a valid admin email address')
+      .max(160, 'Email must be 160 characters or fewer')
+      .optional()
+      .or(z.literal('')),
+    newPassword: z
+      .string()
+      .min(8, 'New password must be at least 8 characters')
+      .max(128, 'New password must be 128 characters or fewer')
+      .optional()
+      .or(z.literal('')),
+  })
+  .refine(
+    (data) =>
+      Boolean(
+        (data.newEmail && data.newEmail.length > 0) ||
+          (data.newPassword && data.newPassword.length > 0)
+      ),
+    {
+      message: 'Enter a new admin email, a new password, or both.',
+    }
+  );

@@ -674,6 +674,40 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
       { headers: { 'x-forwarded-for': '10.20.30.51' } }
     );
     expect(relogin).toMatchObject({ email: 'admin@gsscollection.pk', role: 'superadmin' });
+
+    // Empty change payload rejected cleanly
+    const noopCreds = await changeAdminPassword(
+      jsonReq('http://localhost/api/admin/password', 'POST', {
+        currentPassword: 'UpdatedStrongPassword9!',
+      })
+    );
+    expect(noopCreds.status).toBe(400);
+
+    // Updating email + password replaces old login cleanly
+    const credChangeRes = await changeAdminPassword(
+      jsonReq('http://localhost/api/admin/password', 'POST', {
+        currentPassword: 'UpdatedStrongPassword9!',
+        newEmail: 'eshop@gsscollection.com',
+        newPassword: 'UpdatedPassword2!',
+      })
+    );
+    expect(credChangeRes.status).toBe(200);
+    const credChangeJson = await credChangeRes.json();
+    expect(credChangeJson.email).toBe('eshop@gsscollection.com');
+    expect(credChangeJson.emailChanged).toBe(true);
+
+    await expect(
+      authorize(
+        { email: 'admin@gsscollection.pk', password: 'UpdatedStrongPassword9!' },
+        { headers: { 'x-forwarded-for': '10.20.30.52' } }
+      )
+    ).rejects.toThrow();
+
+    const newEmailRelogin = await authorize(
+      { email: 'eshop@gsscollection.com', password: 'UpdatedPassword2!' },
+      { headers: { 'x-forwarded-for': '10.20.30.53' } }
+    );
+    expect(newEmailRelogin).toMatchObject({ email: 'eshop@gsscollection.com', role: 'superadmin' });
   });
 
   it('persists page guide images and separate Ladies & Gents ring size charts', async () => {

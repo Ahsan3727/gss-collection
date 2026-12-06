@@ -41,7 +41,33 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 });
     }
 
-    user.passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    const nextEmail = (parsed.data.newEmail || '').trim().toLowerCase();
+    const nextPassword = parsed.data.newPassword || '';
+    const emailChanged = Boolean(nextEmail && nextEmail !== user.email);
+    const passwordChanged = Boolean(nextPassword);
+
+    if (!emailChanged && !passwordChanged) {
+      return NextResponse.json(
+        { error: 'Enter a new admin email address or a new password.' },
+        { status: 400 }
+      );
+    }
+
+    if (emailChanged) {
+      const taken = await AdminUser.exists({ email: nextEmail, _id: { $ne: user._id } });
+      if (taken) {
+        return NextResponse.json(
+          { error: 'An admin account with that email already exists.' },
+          { status: 409 }
+        );
+      }
+      user.email = nextEmail;
+    }
+
+    if (passwordChanged) {
+      user.passwordHash = await bcrypt.hash(nextPassword, 12);
+    }
+
     user.failedLoginAttempts = 0;
     user.lockoutUntil = undefined;
     await user.save();
@@ -51,13 +77,27 @@ export async function POST(req: Request) {
       'admin_password_changed',
       'AdminUser',
       user.id,
-      undefined,
+      {
+        emailChanged,
+        passwordChanged,
+        ...(emailChanged ? { updatedEmail: user.email } : {}),
+      },
       ip
     );
 
-    return NextResponse.json({ success: true, message: 'Password updated successfully.' });
+    const message = emailChanged
+      ? 'Admin credentials updated. Please sign in again with your new email.'
+      : 'Password updated successfully.';
+
+    return NextResponse.json({
+      success: true,
+      email: user.email,
+      emailChanged,
+      passwordChanged,
+      message,
+    });
   } catch (err) {
     console.error('[Admin Password Change Error]:', err);
-    return NextResponse.json({ error: 'Failed to update password' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to update credentials' }, { status: 500 });
   }
 }

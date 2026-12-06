@@ -78,7 +78,7 @@ function AdminLoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              placeholder="admin@gsscollection.com"
+              placeholder="eshop@gsscollection.com"
               className="w-full px-3.5 min-h-[48px] border border-line text-base focus:outline-none focus:border-ink transition"
             />
           </div>
