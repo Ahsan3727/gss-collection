@@ -103,9 +103,8 @@ export default function Header({
   return (
     <>
       <header
-        className={`sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-line transition-shadow duration-300 ease-luxury print:hidden ${
-          scrolled ? 'shadow-[0_8px_24px_-14px_rgba(11,11,11,0.18)]' : 'shadow-none'
-        }`}
+        className={`sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-line transition-shadow duration-300 ease-luxury print:hidden ${scrolled ? 'shadow-[0_8px_24px_-14px_rgba(11,11,11,0.18)]' : 'shadow-none'
+          }`}
       >
         {/* Tier 1: Balanced 3-zone header (never collides regardless of category count) */}
         <div className="max-w-site mx-auto px-2 sm:px-4 md:px-6 h-14 md:h-[68px] grid grid-cols-[1fr_auto_1fr] items-center gap-2">
@@ -207,9 +206,8 @@ export default function Header({
               {totalCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-1.5 right-1 bg-ink text-white text-[11px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold leading-none ${
-                    bagPulse ? 'animate-badge-pop' : ''
-                  }`}
+                  className={`absolute top-1.5 right-1 bg-ink text-white text-[11px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold leading-none ${bagPulse ? 'animate-badge-pop' : ''
+                    }`}
                 >
                   {totalCount}
                 </span>
@@ -234,13 +232,12 @@ export default function Header({
                   href={item.href}
                   data-active={isActive ? 'true' : undefined}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`nav-link-underline text-xs tracking-[0.14em] uppercase font-medium py-2 whitespace-nowrap shrink-0 transition-colors ${
-                    item.isDeal
+                  className={`nav-link-underline text-xs tracking-[0.14em] uppercase font-medium py-2 whitespace-nowrap shrink-0 transition-colors ${item.isDeal
                       ? 'text-gold font-semibold inline-flex items-center gap-1.5'
                       : isActive
                         ? 'text-ink font-semibold'
                         : 'text-ink-2 hover:text-ink'
-                  }`}
+                    }`}
                 >
                   {item.isDeal && (
                     <span
@@ -276,9 +273,8 @@ export default function Header({
                       key={`${item.href}-${item.label}`}
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`min-h-[48px] flex items-center justify-between text-xs uppercase tracking-[0.16em] font-medium transition-colors focus-visible:outline-white focus-visible:outline-offset-[-2px] ${
-                        isActive ? 'text-white font-semibold' : 'text-white hover:text-neutral-300'
-                      }`}
+                      className={`min-h-[48px] flex items-center justify-between text-xs uppercase tracking-[0.16em] font-medium transition-colors focus-visible:outline-white focus-visible:outline-offset-[-2px] ${isActive ? 'text-white font-semibold' : 'text-white hover:text-neutral-300'
+                        }`}
                     >
                       <span>{item.label}</span>
                       <span aria-hidden="true" className="text-neutral-400 text-sm">
@@ -298,7 +294,7 @@ export default function Header({
                     onClick={() => setMobileMenuOpen(false)}
                     className="min-h-[46px] w-full border border-neutral-600 text-white hover:bg-neutral-900 flex items-center justify-center gap-2 text-xs uppercase tracking-[0.16em] font-medium transition-colors"
                   >
-                    <span>WhatsApp Jewellery Concierge</span>
+                    <span>Chat on WhatsApp</span>
                   </a>
                 </div>
               )}
