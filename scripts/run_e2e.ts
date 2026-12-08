@@ -27,15 +27,15 @@ async function seedE2EData() {
     storeName: 'GSS Collection',
     tagline: 'Handcrafted in 925 Sterling Silver & Natural Gemstones',
     baseCurrency: 'PKR',
-    freeShippingFrom: 15000,
+    freeShippingFrom: 0,
     shipping: {
       pk: [
-        { id: 'std', label: 'Standard delivery (Pakistan)', eta: '3 to 5 business days', price: 300 },
-        { id: 'exp', label: 'Express courier delivery', eta: '1 to 2 business days', price: 700 },
+        { id: 'std', label: 'Standard delivery (Pakistan)', eta: '3 to 5 business days', price: 0 },
+        { id: 'exp', label: 'Express courier delivery', eta: '1 to 2 business days', price: 0 },
       ],
-      intl: [{ id: 'std', label: 'International registered mail', eta: '10 to 18 business days', price: 3500 }],
+      intl: [{ id: 'std', label: 'International registered mail', eta: '10 to 18 business days', price: 0 }],
     },
-    announcements: ['Handcrafted 925 Sterling Silver · Free shipping above Rs. 15,000'],
+    announcements: ['Handcrafted 925 Sterling Silver · Free delivery on every order'],
     contact: {
       email: 'support@gsscollection.pk',
       phone: '+92 300 1234567',

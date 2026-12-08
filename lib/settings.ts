@@ -14,20 +14,20 @@ export const DEFAULT_SETTINGS: StoreSettingsData = {
   storeName: 'GSS Collection',
   tagline: 'Handcrafted in 925 Sterling Silver & Natural Gemstones',
   baseCurrency: 'PKR',
-  freeShippingFrom: 15000,
+  freeShippingFrom: 0,
   shipping: {
     pk: [
-      { id: 'std', label: 'Standard delivery (Pakistan)', eta: '3 to 5 business days', price: 300 },
-      { id: 'exp', label: 'Express courier delivery', eta: '1 to 2 business days', price: 700 },
+      { id: 'std', label: 'Standard delivery (Pakistan)', eta: '3 to 5 business days', price: 0 },
+      { id: 'exp', label: 'Express courier delivery', eta: '1 to 2 business days', price: 0 },
     ],
     intl: [
-      { id: 'std', label: 'International registered mail', eta: '10 to 18 business days', price: 3500 },
-      { id: 'exp', label: 'DHL / FedEx Express', eta: '3 to 5 business days', price: 6500 },
+      { id: 'std', label: 'International registered mail', eta: '10 to 18 business days', price: 0 },
+      { id: 'exp', label: 'DHL / FedEx Express', eta: '3 to 5 business days', price: 0 },
     ],
   },
   announcements: [
     'Handcrafted in 925 Sterling Silver with Natural Mined Gemstones',
-    'Free nationwide delivery across Pakistan on orders over Rs. 15,000',
+    'Free delivery on every order — nationwide & worldwide',
     'Cash on delivery & direct bank transfer accepted',
   ],
   contact: {
@@ -88,6 +88,10 @@ export async function loadSettings(): Promise<StoreSettingsData> {
       imageUrl: rawHero?.imageUrl ?? DEFAULT_HERO.imageUrl,
       imageAlt: rawHero?.imageAlt ?? DEFAULT_HERO.imageAlt,
       linkHref: rawHero?.linkHref?.trim() ? rawHero.linkHref : DEFAULT_HERO.linkHref,
+      price:
+        typeof rawHero?.price === 'number' && Number.isFinite(rawHero.price) && rawHero.price >= 0
+          ? rawHero.price
+          : DEFAULT_HERO.price,
     },
     ringSizes: {
       ladies: rawSizes?.ladies?.length ? rawSizes.ladies.map(cleanRow) : DEFAULT_RING_SIZES.ladies,

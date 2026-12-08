@@ -21,7 +21,6 @@ export default function CartDrawer() {
   } = useCart();
 
   const [notice, setNotice] = useState<string>('');
-  const [freeShippingThreshold, setFreeShippingThreshold] = useState(15000);
 
   useEffect(() => {
     if (!isDrawerOpen || items.length === 0) return;
@@ -35,13 +34,9 @@ export default function CartDrawer() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: {
         items?: ValidatedLineInput[];
-        freeShippingThreshold?: number;
         issues?: string[];
       } | null) => {
         if (cancelled || !data) return;
-        if (typeof data.freeShippingThreshold === 'number') {
-          setFreeShippingThreshold(data.freeShippingThreshold);
-        }
         if (Array.isArray(data.items)) {
           const result = syncValidatedItems(data.items);
           if (result.changed) {
@@ -63,12 +58,6 @@ export default function CartDrawer() {
     // Revalidate when drawer opens rather than on every local qty step to avoid loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isDrawerOpen]);
-
-  const progressPercent = Math.min(
-    100,
-    Math.round((subtotal / Math.max(1, freeShippingThreshold)) * 100)
-  );
-  const amountRemaining = Math.max(0, freeShippingThreshold - subtotal);
 
   return (
     <Dialog.Root open={isDrawerOpen} onOpenChange={(open) => !open && closeDrawer()}>
@@ -101,25 +90,13 @@ export default function CartDrawer() {
             </Dialog.Close>
           </div>
 
-          {/* Free Shipping Progress */}
+          {/* Complimentary Free Delivery Banner */}
           <div className="bg-ground px-5 py-3 border-b border-line text-xs">
-            {amountRemaining > 0 ? (
-              <p className="text-ink-2 mb-1.5">
-                Add <span className="font-semibold text-ink">{formatMoney(amountRemaining)}</span> more to unlock{' '}
-                <span className="font-semibold text-ink">Free Nationwide Delivery</span>
-              </p>
-            ) : (
-              <p className="text-ok font-semibold mb-1.5">
-                ✓ You qualify for Free Nationwide Delivery across Pakistan!
-              </p>
-            )}
+            <p className="text-ok font-semibold mb-1.5">
+              ✓ Free Delivery included on every order — no minimum spend!
+            </p>
             <div className="w-full bg-neutral-200 h-1.5 rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-[width,background-color] duration-500 ease-luxury ${
-                  amountRemaining <= 0 ? 'bg-ok' : 'bg-ink'
-                }`}
-                style={{ width: `${progressPercent}%` }}
-              />
+              <div className="bg-ok h-full w-full" />
             </div>
           </div>
 
@@ -240,7 +217,7 @@ export default function CartDrawer() {
                 <span className="font-bold text-base text-ink">{formatMoney(subtotal)}</span>
               </div>
               <p className="text-xs text-ink-2">
-                Shipping calculated at checkout. Cash on Delivery &amp; Bank Transfer accepted.
+                Free delivery on every order. Cash on Delivery &amp; Bank Transfer accepted.
               </p>
 
               <div className="flex flex-col gap-2 pt-1">

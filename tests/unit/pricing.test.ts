@@ -105,27 +105,27 @@ describe('pricing & variant selection', () => {
   });
 });
 
-describe('shipping threshold boundaries', () => {
-  it('charges standard rate below 15,000 PKR and waives at 15,000 PKR+', () => {
-    const below = resolveShippingOption(settingsFixture, 14999, 'PK', 'std', false);
-    expect(below.price).toBe(300);
-    expect(below.isFree).toBe(false);
+describe('free delivery everywhere', () => {
+  it('makes delivery free for all subtotals, methods, and destinations', () => {
+    const smallOrder = resolveShippingOption(settingsFixture, 2500, 'PK', 'std', false);
+    expect(smallOrder.price).toBe(0);
+    expect(smallOrder.isFree).toBe(true);
 
     const atThreshold = resolveShippingOption(settingsFixture, 15000, 'PK', 'std', false);
     expect(atThreshold.price).toBe(0);
     expect(atThreshold.isFree).toBe(true);
 
-    // Express stays paid even above free standard threshold
     const express = resolveShippingOption(settingsFixture, 20000, 'PK', 'exp', false);
-    expect(express.price).toBe(750);
+    expect(express.price).toBe(0);
+    expect(express.isFree).toBe(true);
 
-    // Free-shipping promo waives PK delivery even below threshold
     const promo = resolveShippingOption(settingsFixture, 5000, 'PK', 'std', true);
     expect(promo.price).toBe(0);
+    expect(promo.isFree).toBe(true);
 
-    // International ignores PK threshold
-    const intl = resolveShippingOption(settingsFixture, 30000, 'UK', 'intl', true);
-    expect(intl.price).toBe(3500);
+    const intl = resolveShippingOption(settingsFixture, 30000, 'UK', 'intl', false);
+    expect(intl.price).toBe(0);
+    expect(intl.isFree).toBe(true);
   });
 });
 

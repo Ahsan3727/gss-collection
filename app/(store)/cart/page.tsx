@@ -10,8 +10,6 @@ import { formatMoney } from '@/lib/money';
 export default function CartPage() {
   const { items, subtotal, removeItem, updateQty, syncValidatedItems } = useCart();
   const [notice, setNotice] = useState('');
-  const [freeShippingThreshold, setFreeShippingThreshold] = useState(15000);
-  const [shippingFee, setShippingFee] = useState(300);
 
   useEffect(() => {
     if (items.length === 0) return;
@@ -25,17 +23,9 @@ export default function CartPage() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: {
         items?: ValidatedLineInput[];
-        freeShippingThreshold?: number;
-        shipping?: number;
         issues?: string[];
       } | null) => {
         if (cancelled || !data) return;
-        if (typeof data.freeShippingThreshold === 'number') {
-          setFreeShippingThreshold(data.freeShippingThreshold);
-        }
-        if (typeof data.shipping === 'number') {
-          setShippingFee(data.shipping);
-        }
         if (Array.isArray(data.items)) {
           const synced = syncValidatedItems(data.items);
           if (synced.changed) {
@@ -56,14 +46,7 @@ export default function CartPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items.length]);
 
-  const isFreeShipping = subtotal >= freeShippingThreshold || shippingFee === 0;
-  const deliveryCharge = items.length === 0 ? 0 : isFreeShipping ? 0 : shippingFee;
-  const total = subtotal + deliveryCharge;
-  const shippingProgressPct = Math.min(
-    100,
-    Math.round((subtotal / Math.max(1, freeShippingThreshold)) * 100)
-  );
-  const amountRemaining = Math.max(0, freeShippingThreshold - subtotal);
+  const total = subtotal;
 
   return (
     <div className="max-w-site mx-auto px-4 md:px-6 py-10 md:py-16">
@@ -98,25 +81,13 @@ export default function CartPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12 items-start">
           <div className="lg:col-span-2 space-y-5">
-            {/* Free Shipping Progress Banner */}
+            {/* Complimentary Free Delivery Banner */}
             <div className="bg-ground border border-line p-4 text-xs">
-              {amountRemaining > 0 ? (
-                <p className="text-ink-2 mb-2">
-                  Add <span className="font-semibold text-ink">{formatMoney(amountRemaining)}</span> more to unlock{' '}
-                  <span className="font-semibold text-ink">Free Nationwide Delivery</span> across Pakistan.
-                </p>
-              ) : (
-                <p className="text-ok font-semibold mb-2">
-                  ✓ You qualify for Free Nationwide Delivery across Pakistan!
-                </p>
-              )}
+              <p className="text-ok font-semibold mb-2">
+                ✓ Free Delivery is included on every order — no minimum spend!
+              </p>
               <div className="w-full h-1.5 bg-neutral-200 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-[width,background-color] duration-500 ease-luxury ${
-                    amountRemaining <= 0 ? 'bg-ok' : 'bg-ink'
-                  }`}
-                  style={{ width: `${shippingProgressPct}%` }}
-                />
+                <div className="h-full w-full bg-ok" />
               </div>
             </div>
 
@@ -203,16 +174,12 @@ export default function CartPage() {
                 <span className="font-semibold text-ink">{formatMoney(subtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-ink-2">Standard Delivery</span>
-                <span className={`font-semibold ${isFreeShipping ? 'text-ok' : 'text-ink'}`}>
-                  {isFreeShipping ? 'FREE' : formatMoney(deliveryCharge)}
-                </span>
+                <span className="text-ink-2">Delivery</span>
+                <span className="font-semibold text-ok">FREE</span>
               </div>
-              {isFreeShipping && (
-                <p className="text-xs text-ok">
-                  ✓ Free delivery applied for orders above {formatMoney(freeShippingThreshold)}.
-                </p>
-              )}
+              <p className="text-xs text-ok">
+                ✓ Free insured delivery included on all orders.
+              </p>
             </div>
 
             <div className="flex justify-between items-baseline pt-4 mb-6">

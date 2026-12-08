@@ -309,6 +309,7 @@ export const HeroSettingsSchema = z.object({
     .max(HERO_LIMITS.linkHrefMax)
     .refine(isSafeHeroLinkHref, 'Hero link must be a relative storefront path starting with /')
     .optional(),
+  price: z.number().finite().min(0).max(10000000).optional(),
 });
 
 export type HeroSettings = z.infer<typeof HeroSettingsSchema>;
@@ -321,6 +322,7 @@ export const DEFAULT_HERO: HeroSettings = {
   imageUrl: '',
   imageAlt: '',
   linkHref: '/collections/all',
+  price: 0,
 };
 
 export const SOCIAL_PLATFORM_HOSTS = {

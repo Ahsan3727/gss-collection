@@ -10,7 +10,7 @@ export interface AnnouncementMessage {
 }
 
 const DEFAULT_MESSAGE: AnnouncementMessage = {
-  text: 'Free standard delivery in Pakistan on orders over Rs. 15,000',
+  text: 'Free delivery on every order — Cash on Delivery available across Pakistan',
 };
 
 export default function AnnouncementBar({

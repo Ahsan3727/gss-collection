@@ -146,10 +146,10 @@ export function totalProductStock(product: PricedProductLike): number {
 
 export function resolveShippingOption(
   settings: Pick<StoreSettingsData, 'freeShippingFrom' | 'shipping'>,
-  subtotal: number,
+  _subtotal: number,
   country = 'PK',
   shippingMethodId = 'std',
-  freeShippingDiscount = false
+  _freeShippingDiscount = false
 ): { price: number; label: string; id: string; isFree: boolean } {
   const isPk = country.toUpperCase() === 'PK';
   const pool: ShippingMethod[] = isPk
@@ -158,30 +158,19 @@ export function resolveShippingOption(
 
   const chosen = pool.find((m) => m.id === shippingMethodId) || pool[0] || {
     id: 'std',
-    label: isPk ? 'Standard delivery (Pakistan)' : 'International registered mail',
+    label: isPk ? 'Standard delivery (Pakistan)' : 'International delivery',
     eta: isPk ? '3 to 5 business days' : '10 to 18 business days',
-    price: isPk ? 300 : 3500,
+    price: 0,
   };
 
-  const threshold = Number.isFinite(settings.freeShippingFrom) ? settings.freeShippingFrom : 15000;
-  const qualifiesFree =
-    subtotal > 0 &&
-    ((isPk && chosen.id === 'std' && subtotal >= threshold) || (isPk && freeShippingDiscount));
-
-  if (qualifiesFree) {
-    return {
-      id: chosen.id,
-      price: 0,
-      label: 'Free standard delivery',
-      isFree: true,
-    };
-  }
+  const baseLabel = (chosen.label || 'Free delivery').trim();
+  const label = /^free\b/i.test(baseLabel) ? baseLabel : `Free ${baseLabel.charAt(0).toLowerCase()}${baseLabel.slice(1)}`;
 
   return {
     id: chosen.id,
-    price: Math.max(0, Math.round(chosen.price)),
-    label: `${chosen.label} (Rs. ${Math.round(chosen.price).toLocaleString()})`,
-    isFree: false,
+    price: 0,
+    label,
+    isFree: true,
   };
 }
 

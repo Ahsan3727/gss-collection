@@ -432,9 +432,7 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
                 )}
                 <div className="flex justify-between text-ink-2">
                   <span>Delivery</span>
-                  <span className="font-semibold text-ink">
-                    {finalShipping.price === 0 ? 'FREE' : formatMoney(finalShipping.price)}
-                  </span>
+                  <span className="font-semibold text-ok">FREE</span>
                 </div>
               </div>
             </div>
@@ -635,9 +633,7 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
                 3. Delivery Method
               </h2>
               <div className="space-y-2.5">
-                {(settings.shipping?.pk || []).map((opt) => {
-                  const isFreeStd = opt.id === 'std' && subtotal >= (settings.freeShippingFrom || 15000);
-                  return (
+                {(settings.shipping?.pk || []).map((opt) => (
                     <label
                       key={opt.id}
                       className={`flex items-center justify-between gap-3 border p-4 cursor-pointer min-h-[56px] transition ${
@@ -660,12 +656,11 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
                           <span className="text-xs text-ink-2">{opt.eta}</span>
                         </span>
                       </span>
-                      <span className="text-sm font-semibold text-ink shrink-0">
-                        {isFreeStd ? 'FREE' : formatMoney(opt.price)}
+                      <span className="text-sm font-semibold text-ok shrink-0">
+                        FREE
                       </span>
                     </label>
-                  );
-                })}
+                  ))}
               </div>
             </div>
 
@@ -885,9 +880,7 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
             )}
             <div className="flex justify-between text-ink-2">
               <span>Delivery</span>
-              <span className="font-semibold text-ink">
-                {finalShipping.price === 0 ? 'FREE' : formatMoney(finalShipping.price)}
-              </span>
+              <span className="font-semibold text-ok">FREE</span>
             </div>
             <div className="flex justify-between items-baseline pt-4 border-t border-line text-base">
               <span className="font-bold text-ink">Total Due</span>

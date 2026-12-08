@@ -214,8 +214,8 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     expect(savedOrder).toBeTruthy();
     expect(savedOrder?.subtotal).toBe(11200);
     expect(savedOrder?.discount).toBe(1120);
-    expect(savedOrder?.shipping).toBe(300);
-    expect(savedOrder?.total).toBe(11200 - 1120 + 300);
+    expect(savedOrder?.shipping).toBe(0);
+    expect(savedOrder?.total).toBe(11200 - 1120);
     expect(savedOrder?.contact.email).toBe('buyer@example.com');
 
     const updatedProduct = await Product.findOne({ id: 'ring-1' }).lean();
@@ -574,24 +574,24 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
     );
     expect(limitFail.status).toBe(400);
 
-    // Free shipping boundary: Rs. 14999 charges delivery vs Rs. 15000 is free
+    // Delivery is free regardless of subtotal or destination
     const belowCart = await validateCart(
       jsonRequest('http://localhost/api/cart/validate', 'POST', {
-        items: [{ productId: 'ring-1', stone: 'garnet', size: '6', qty: 1 }], // 9500 < 15000
+        items: [{ productId: 'ring-1', stone: 'garnet', size: '6', qty: 1 }],
         country: 'PK',
         shippingMethodId: 'std',
       })
     );
-    expect((await belowCart.json()).shipping).toBe(300);
+    expect((await belowCart.json()).shipping).toBe(0);
 
-    const atCart = await validateCart(
+    const intlCart = await validateCart(
       jsonRequest('http://localhost/api/cart/validate', 'POST', {
-        items: [{ productId: 'ring-2', stone: 'emerald', size: '9', qty: 1 }], // 16000 >= 15000
-        country: 'PK',
+        items: [{ productId: 'ring-2', stone: 'emerald', size: '9', qty: 1 }],
+        country: 'GB',
         shippingMethodId: 'std',
       })
     );
-    expect((await atCart.json()).shipping).toBe(0);
+    expect((await intlCart.json()).shipping).toBe(0);
 
     // Rate limit POST /api/orders after 10 attempts from same IP -> 429 + Retry-After
     const floodIp = '198.51.100.77';

@@ -233,7 +233,9 @@ export default function ProductDetailClient({
             Dispatched in a signature velvet gift box with tracked courier delivery nationwide
             across Pakistan (2–4 working days). Cash on Delivery and Direct Bank Transfer accepted.
           </p>
-          <p>Free standard delivery automatically applies on qualifying orders over Rs. 15,000.</p>
+          <p>
+            Complimentary free delivery is included on every order with no minimum spend.
+          </p>
         </div>
       ),
     },
@@ -664,8 +666,8 @@ export default function ProductDetailClient({
             <div className="flex items-start gap-2.5">
               <span className="text-ink font-bold" aria-hidden="true">✓</span>
               <div>
-                <span className="font-semibold text-ink block">Insured Nationwide Delivery</span>
-                <span>Tracked courier dispatch across Pakistan</span>
+                <span className="font-semibold text-ink block">Free Nationwide Delivery</span>
+                <span>Free tracked courier dispatch on every order</span>
               </div>
             </div>
           </div>

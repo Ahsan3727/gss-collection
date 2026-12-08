@@ -33,6 +33,7 @@ export interface ISettings extends Document {
     imageUrl: string;
     imageAlt?: string;
     linkHref?: string;
+    price?: number;
   };
   ringSizes?: {
     ladies: { size: string; note?: string }[];
@@ -56,7 +57,7 @@ const SettingsSchema = new Schema<ISettings>(
     storeName: { type: String, default: 'GSS Collection' },
     tagline: { type: String, default: 'Silver rings, set with stone' },
     baseCurrency: { type: String, default: 'PKR' },
-    freeShippingFrom: { type: Number, default: 15000 },
+    freeShippingFrom: { type: Number, default: 0 },
     shipping: {
       pk: {
         type: [
@@ -68,8 +69,8 @@ const SettingsSchema = new Schema<ISettings>(
           },
         ],
         default: [
-          { id: 'std', label: 'Standard delivery', eta: '3 to 5 business days', price: 300 },
-          { id: 'exp', label: 'Express delivery', eta: '1 to 2 business days', price: 700 },
+          { id: 'std', label: 'Standard delivery', eta: '3 to 5 business days', price: 0 },
+          { id: 'exp', label: 'Express delivery', eta: '1 to 2 business days', price: 0 },
         ],
       },
       intl: {
@@ -82,8 +83,8 @@ const SettingsSchema = new Schema<ISettings>(
           },
         ],
         default: [
-          { id: 'std', label: 'International standard', eta: '7 to 14 business days', price: 3500 },
-          { id: 'exp', label: 'International express', eta: '3 to 5 business days', price: 6500 },
+          { id: 'std', label: 'International standard', eta: '7 to 14 business days', price: 0 },
+          { id: 'exp', label: 'International express', eta: '3 to 5 business days', price: 0 },
         ],
       },
     },
@@ -91,7 +92,7 @@ const SettingsSchema = new Schema<ISettings>(
       type: [String],
       default: [
         'Use code WELCOME10 for 10% off your first order',
-        'Free standard delivery in Pakistan on orders over Rs. 15,000',
+        'Free delivery on every order — nationwide & worldwide',
         'Cash on delivery available across Pakistan',
       ],
     },
@@ -122,6 +123,7 @@ const SettingsSchema = new Schema<ISettings>(
       imageUrl: { type: String, default: '' },
       imageAlt: { type: String, default: '' },
       linkHref: { type: String, default: '/collections/all' },
+      price: { type: Number, default: 0 },
     },
     ringSizes: {
       ladies: {

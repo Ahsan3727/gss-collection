@@ -145,20 +145,20 @@ export async function seed() {
     storeName: 'GSS Collection',
     tagline: 'Handcrafted in 925 Sterling Silver & Natural Gemstones',
     baseCurrency: 'PKR',
-    freeShippingFrom: 15000,
+    freeShippingFrom: 0,
     shipping: {
       pk: [
-        { id: 'std', label: 'Standard delivery (Pakistan)', eta: '3 to 5 business days', price: 300 },
-        { id: 'exp', label: 'Express courier delivery', eta: '1 to 2 business days', price: 700 },
+        { id: 'std', label: 'Standard delivery (Pakistan)', eta: '3 to 5 business days', price: 0 },
+        { id: 'exp', label: 'Express courier delivery', eta: '1 to 2 business days', price: 0 },
       ],
       intl: [
-        { id: 'std', label: 'International registered airmail', eta: '10 to 18 business days', price: 3500 },
-        { id: 'exp', label: 'DHL / FedEx Express', eta: '3 to 5 business days', price: 6500 },
+        { id: 'std', label: 'International registered airmail', eta: '10 to 18 business days', price: 0 },
+        { id: 'exp', label: 'DHL / FedEx Express', eta: '3 to 5 business days', price: 0 },
       ],
     },
     announcements: [
       'Handcrafted in 925 Sterling Silver with Natural Mined Gemstones',
-      'Free nationwide delivery across Pakistan on orders over Rs. 15,000',
+      'Free delivery on every order — nationwide & worldwide',
       'Cash on delivery & direct bank transfer accepted',
     ],
     contact: {
@@ -217,7 +217,7 @@ export async function seed() {
     {
       slug: 'shipping-returns',
       title: 'Shipping & Returns Policy',
-      body: 'We deliver nationwide across Pakistan via trusted couriers (TCS / Leopard / Trax). Standard delivery takes 3 to 5 business days, with free shipping on orders above Rs. 15,000. Cash on delivery (COD) and direct bank transfer are accepted. If you receive a damaged piece or the wrong size, contact us within 7 days for a hassle-free exchange.'
+      body: 'We offer FREE delivery on every order nationwide across Pakistan via trusted couriers (TCS / Leopard / Trax) and worldwide. Standard delivery takes 3 to 5 business days with no minimum order required. Cash on delivery (COD) and direct bank transfer are accepted. If you receive a damaged piece or the wrong size, contact us within 7 days for a hassle-free exchange.'
     },
     {
       slug: 'privacy-policy',

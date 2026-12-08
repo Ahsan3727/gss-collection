@@ -52,7 +52,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
   }, [dirty]);
 
   const inputClass =
-  'w-full min-w-0 px-3 py-2 min-h-[44px] border border-line text-base md:text-sm bg-white focus:outline-none focus:border-ink';
+    'w-full min-w-0 px-3 py-2 min-h-[44px] border border-line text-base md:text-sm bg-white focus:outline-none focus:border-ink';
 
   const updateHero = (patch: Partial<HeroSettings>) => {
     reset();
@@ -96,6 +96,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
           imageUrl: form.hero.imageUrl.trim(),
           imageAlt: (form.hero.imageAlt || '').trim(),
           linkHref: (form.hero.linkHref || '').trim() || '/collections/all',
+          price: Math.max(0, Math.round(Number(form.hero.price) || 0)),
         },
         contact: {
           email: form.contact.email.trim(),
@@ -295,333 +296,353 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="st-hero-link" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-                  Picture Click Link
-                </label>
-                <input
-                  id="st-hero-link"
-                  type="text"
-                  maxLength={HERO_LIMITS.linkHrefMax}
-                  placeholder="/collections/all"
-                  value={form.hero.linkHref || ''}
-                  onChange={(e) => updateHero({ linkHref: e.target.value })}
-                  className={`${inputClass} font-mono`}
-                />
-              </div>
-              <div>
-                <label htmlFor="st-hero-alt" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-                  Picture Alt Text
-                </label>
-                <input
-                  id="st-hero-alt"
-                  type="text"
-                  maxLength={HERO_LIMITS.imageAltMax}
-                  placeholder="Optional accessibility description"
-                  value={form.hero.imageAlt || ''}
-                  onChange={(e) => updateHero({ imageAlt: e.target.value })}
-                  className={inputClass}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="st-hero-price" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                    Display Price (PKR)
+                  </label>
+                  <input
+                    id="st-hero-price"
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    placeholder="e.g. 9999"
+                    value={form.hero.price ?? 0}
+                    onChange={(e) =>
+                      updateHero({ price: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+                    }
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="st-hero-link" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                    Picture Click Link
+                  </label>
+                  <input
+                    id="st-hero-link"
+                    type="text"
+                    maxLength={HERO_LIMITS.linkHrefMax}
+                    placeholder="/collections/all"
+                    value={form.hero.linkHref || ''}
+                    onChange={(e) => updateHero({ linkHref: e.target.value })}
+                    className={`${inputClass} font-mono`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="st-hero-alt" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                    Picture Alt Text
+                  </label>
+                  <input
+                    id="st-hero-alt"
+                    type="text"
+                    maxLength={HERO_LIMITS.imageAltMax}
+                    placeholder="Optional accessibility description"
+                    value={form.hero.imageAlt || ''}
+                    onChange={(e) => updateHero({ imageAlt: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Brand Identity */}
-      <div className="bg-white border border-line p-5 md:p-6 space-y-4">
-        <h2 className="font-display text-lg font-medium border-b border-line pb-2">Brand & Shipping</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Brand Identity */}
+        <div className="bg-white border border-line p-5 md:p-6 space-y-4">
+          <h2 className="font-display text-lg font-medium border-b border-line pb-2">Brand & Shipping</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="st-name" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Store Name
+              </label>
+              <input
+                id="st-name"
+                type="text"
+                required
+                value={form.storeName}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, storeName: e.target.value });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="st-free-ship" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Free Shipping Above (PKR)
+              </label>
+              <input
+                id="st-free-ship"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                value={form.freeShippingFrom}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, freeShippingFrom: Number(e.target.value) });
+                }}
+                className={inputClass}
+              />
+              <p className="text-xs text-ok mt-1">
+                Delivery is currently FREE on every order storewide (Rs. 0).
+              </p>
+            </div>
+          </div>
+
           <div>
-            <label htmlFor="st-name" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Store Name
+            <label htmlFor="st-tagline" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+              Tagline
             </label>
             <input
-              id="st-name"
+              id="st-tagline"
               type="text"
-              required
-              value={form.storeName}
+              value={form.tagline}
               onChange={(e) => {
                 reset();
-                setForm({ ...form, storeName: e.target.value });
+                setForm({ ...form, tagline: e.target.value });
               }}
               className={inputClass}
             />
           </div>
-          <div>
-            <label htmlFor="st-free-ship" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Free Shipping Above (PKR)
-            </label>
-            <input
-              id="st-free-ship"
-              type="number"
-              min="0"
-              inputMode="numeric"
-              value={form.freeShippingFrom}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, freeShippingFrom: Number(e.target.value) });
-              }}
-              className={inputClass}
-            />
-          </div>
-        </div>
 
-        <div>
-          <label htmlFor="st-tagline" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-            Tagline
+          <div>
+            <label htmlFor="st-announcements" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+              Announcement Bar Lines (one per line)
+            </label>
+            <textarea
+              id="st-announcements"
+              rows={3}
+              value={form.announcements.join('\n')}
+              onChange={(e) => {
+                reset();
+                setForm({ ...form, announcements: e.target.value.split('\n') });
+              }}
+              className="w-full px-3 py-2 border border-line text-base md:text-sm bg-white focus:outline-none focus:border-ink"
+            />
+          </div>
+
+          <label className="flex items-center gap-3 cursor-pointer min-h-[44px]">
+            <input
+              type="checkbox"
+              checked={form.moderateReviews}
+              onChange={(e) => {
+                reset();
+                setForm({ ...form, moderateReviews: e.target.checked });
+              }}
+              className="w-4 h-4 accent-ink"
+            />
+            <span className="text-ink font-medium text-xs">
+              Moderate reviews before publishing to product pages
+            </span>
           </label>
-          <input
-            id="st-tagline"
-            type="text"
-            value={form.tagline}
-            onChange={(e) => {
-              reset();
-              setForm({ ...form, tagline: e.target.value });
-            }}
-            className={inputClass}
-          />
         </div>
 
-        <div>
-          <label htmlFor="st-announcements" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-            Announcement Bar Lines (one per line)
-          </label>
-          <textarea
-            id="st-announcements"
-            rows={3}
-            value={form.announcements.join('\n')}
-            onChange={(e) => {
-              reset();
-              setForm({ ...form, announcements: e.target.value.split('\n') });
-            }}
-            className="w-full px-3 py-2 border border-line text-base md:text-sm bg-white focus:outline-none focus:border-ink"
-          />
-        </div>
-
-        <label className="flex items-center gap-3 cursor-pointer min-h-[44px]">
-          <input
-            type="checkbox"
-            checked={form.moderateReviews}
-            onChange={(e) => {
-              reset();
-              setForm({ ...form, moderateReviews: e.target.checked });
-            }}
-            className="w-4 h-4 accent-ink"
-          />
-          <span className="text-ink font-medium text-xs">
-            Moderate reviews before publishing to product pages
-          </span>
-        </label>
-      </div>
-
-      {/* Contact Information */}
-      <div className="bg-white border border-line p-5 md:p-6 space-y-4">
-        <h2 className="font-display text-lg font-medium border-b border-line pb-2">Contact & Support</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="st-email" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Support Email
-            </label>
-            <input
-              id="st-email"
-              type="email"
-              value={form.contact.email}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, contact: { ...form.contact, email: e.target.value } });
-              }}
-              className={inputClass}
-            />
+        {/* Contact Information */}
+        <div className="bg-white border border-line p-5 md:p-6 space-y-4">
+          <h2 className="font-display text-lg font-medium border-b border-line pb-2">Contact & Support</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="st-email" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Support Email
+              </label>
+              <input
+                id="st-email"
+                type="email"
+                value={form.contact.email}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, contact: { ...form.contact, email: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="st-phone" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Phone / WhatsApp Number
+              </label>
+              <input
+                id="st-phone"
+                type="tel"
+                inputMode="tel"
+                placeholder="+92 300 1234567"
+                value={form.contact.phone}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, contact: { ...form.contact, phone: e.target.value } });
+                }}
+                className={inputClass}
+              />
+              <p className="text-xs text-ink-2 mt-1">
+                Leave blank to hide WhatsApp & phone buttons on the storefront. Format: +92 3XX XXXXXXX or 03XX XXXXXXX.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="st-hours" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Business Hours
+              </label>
+              <input
+                id="st-hours"
+                type="text"
+                value={form.contact.hours}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, contact: { ...form.contact, hours: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="st-address" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Showroom / City Address
+              </label>
+              <input
+                id="st-address"
+                type="text"
+                value={form.contact.address}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, contact: { ...form.contact, address: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
           </div>
-          <div>
-            <label htmlFor="st-phone" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Phone / WhatsApp Number
-            </label>
-            <input
-              id="st-phone"
-              type="tel"
-              inputMode="tel"
-              placeholder="+92 300 1234567"
-              value={form.contact.phone}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, contact: { ...form.contact, phone: e.target.value } });
-              }}
-              className={inputClass}
-            />
+        </div>
+
+        {/* Social Media & Google Brand Links */}
+        <div className="bg-white border border-line p-5 md:p-6 space-y-4">
+          <div className="border-b border-line pb-2">
+            <h2 className="font-display text-lg font-medium">Social Media &amp; Search Identity</h2>
             <p className="text-xs text-ink-2 mt-1">
-              Leave blank to hide WhatsApp & phone buttons on the storefront. Format: +92 3XX XXXXXXX or 03XX XXXXXXX.
+              Links appear in the storefront footer and Google&apos;s Organization schema (sameAs) to verify GSS Collection across search results. Accepts a full link, domain path, or @handle.
             </p>
           </div>
-          <div>
-            <label htmlFor="st-hours" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Business Hours
-            </label>
-            <input
-              id="st-hours"
-              type="text"
-              value={form.contact.hours}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, contact: { ...form.contact, hours: e.target.value } });
-              }}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="st-address" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Showroom / City Address
-            </label>
-            <input
-              id="st-address"
-              type="text"
-              value={form.contact.address}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, contact: { ...form.contact, address: e.target.value } });
-              }}
-              className={inputClass}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="st-tiktok" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                TikTok
+              </label>
+              <input
+                id="st-tiktok"
+                type="text"
+                placeholder="https://vt.tiktok.com/..."
+                value={form.social.tiktok}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, social: { ...form.social, tiktok: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="st-instagram" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Instagram
+              </label>
+              <input
+                id="st-instagram"
+                type="text"
+                placeholder="@gsscollection or full URL"
+                value={form.social.instagram}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, social: { ...form.social, instagram: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="st-facebook" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Facebook
+              </label>
+              <input
+                id="st-facebook"
+                type="text"
+                placeholder="facebook.com/yourpage or @handle"
+                value={form.social.facebook}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, social: { ...form.social, facebook: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Social Media & Google Brand Links */}
-      <div className="bg-white border border-line p-5 md:p-6 space-y-4">
-        <div className="border-b border-line pb-2">
-          <h2 className="font-display text-lg font-medium">Social Media &amp; Search Identity</h2>
-          <p className="text-xs text-ink-2 mt-1">
-            Links appear in the storefront footer and Google&apos;s Organization schema (sameAs) to verify GSS Collection across search results. Accepts a full link, domain path, or @handle.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label htmlFor="st-tiktok" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              TikTok
-            </label>
-            <input
-              id="st-tiktok"
-              type="text"
-              placeholder="https://vt.tiktok.com/..."
-              value={form.social.tiktok}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, social: { ...form.social, tiktok: e.target.value } });
-              }}
-              className={inputClass}
-            />
+        {/* Bank Transfer */}
+        <div className="bg-white border border-line p-5 md:p-6 space-y-4">
+          <h2 className="font-display text-lg font-medium border-b border-line pb-2">Bank Transfer Account</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="st-bank-name" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Bank Name
+              </label>
+              <input
+                id="st-bank-name"
+                type="text"
+                value={form.bank.bankName}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, bank: { ...form.bank, bankName: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="st-bank-title" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+                Account Title
+              </label>
+              <input
+                id="st-bank-title"
+                type="text"
+                value={form.bank.accountTitle}
+                onChange={(e) => {
+                  reset();
+                  setForm({ ...form, bank: { ...form.bank, accountTitle: e.target.value } });
+                }}
+                className={inputClass}
+              />
+            </div>
           </div>
           <div>
-            <label htmlFor="st-instagram" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Instagram
+            <label htmlFor="st-iban" className="block uppercase tracking-wider font-semibold text-ink mb-1">
+              Account / IBAN Number
             </label>
             <input
-              id="st-instagram"
+              id="st-iban"
               type="text"
-              placeholder="@gsscollection or full URL"
-              value={form.social.instagram}
+              value={form.bank.accountNumber}
               onChange={(e) => {
                 reset();
-                setForm({ ...form, social: { ...form.social, instagram: e.target.value } });
+                setForm({ ...form, bank: { ...form.bank, accountNumber: e.target.value } });
               }}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="st-facebook" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Facebook
-            </label>
-            <input
-              id="st-facebook"
-              type="text"
-              placeholder="facebook.com/yourpage or @handle"
-              value={form.social.facebook}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, social: { ...form.social, facebook: e.target.value } });
-              }}
-              className={inputClass}
+              className={`${inputClass} font-mono tracking-wider`}
             />
           </div>
         </div>
-      </div>
 
-      {/* Bank Transfer */}
-      <div className="bg-white border border-line p-5 md:p-6 space-y-4">
-        <h2 className="font-display text-lg font-medium border-b border-line pb-2">Bank Transfer Account</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="st-bank-name" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Bank Name
-            </label>
-            <input
-              id="st-bank-name"
-              type="text"
-              value={form.bank.bankName}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, bank: { ...form.bank, bankName: e.target.value } });
-              }}
-              className={inputClass}
-            />
-          </div>
-          <div>
-            <label htmlFor="st-bank-title" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-              Account Title
-            </label>
-            <input
-              id="st-bank-title"
-              type="text"
-              value={form.bank.accountTitle}
-              onChange={(e) => {
-                reset();
-                setForm({ ...form, bank: { ...form.bank, accountTitle: e.target.value } });
-              }}
-              className={inputClass}
-            />
-          </div>
-        </div>
-        <div>
-          <label htmlFor="st-iban" className="block uppercase tracking-wider font-semibold text-ink mb-1">
-            Account / IBAN Number
-          </label>
-          <input
-            id="st-iban"
-            type="text"
-            value={form.bank.accountNumber}
-            onChange={(e) => {
-              reset();
-              setForm({ ...form, bank: { ...form.bank, accountNumber: e.target.value } });
-            }}
-            className={`${inputClass} font-mono tracking-wider`}
-          />
-        </div>
-      </div>
+        <button
+          type="submit"
+          disabled={status === 'saving' || heroUploading}
+          className="w-full bg-ink text-white min-h-[48px] px-6 uppercase tracking-[0.2em] font-semibold text-xs hover:bg-neutral-800 disabled:opacity-40 transition"
+        >
+          {status === 'saving' ? 'Saving Settings...' : 'Save Settings'}
+        </button>
 
-      <button
-        type="submit"
-        disabled={status === 'saving' || heroUploading}
-        className="w-full bg-ink text-white min-h-[48px] px-6 uppercase tracking-[0.2em] font-semibold text-xs hover:bg-neutral-800 disabled:opacity-40 transition"
-      >
-        {status === 'saving' ? 'Saving Settings...' : 'Save Settings'}
-      </button>
-
-      {dirty && (
-        <div className="sticky bottom-16 lg:bottom-4 z-20 bg-ink text-white px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs uppercase tracking-wider font-medium">
-            Unsaved store configuration changes
-          </span>
-          <button
-            type="submit"
-            disabled={status === 'saving' || heroUploading}
-            className="min-h-[40px] px-5 bg-white text-ink text-xs uppercase tracking-wider font-semibold hover:bg-neutral-200 disabled:opacity-40"
-          >
-            {status === 'saving' ? 'Saving...' : 'Apply Changes'}
-          </button>
-        </div>
-      )}
+        {dirty && (
+          <div className="sticky bottom-16 lg:bottom-4 z-20 bg-ink text-white px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs uppercase tracking-wider font-medium">
+              Unsaved store configuration changes
+            </span>
+            <button
+              type="submit"
+              disabled={status === 'saving' || heroUploading}
+              className="min-h-[40px] px-5 bg-white text-ink text-xs uppercase tracking-wider font-semibold hover:bg-neutral-200 disabled:opacity-40"
+            >
+              {status === 'saving' ? 'Saving...' : 'Apply Changes'}
+            </button>
+          </div>
+        )}
     </form>
   );
 }

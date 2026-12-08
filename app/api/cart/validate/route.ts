@@ -156,7 +156,7 @@ export async function POST(req: Request) {
       shipping: shippingInfo.price,
       shippingLabel: shippingInfo.label,
       total,
-      freeShippingThreshold: settings.freeShippingFrom,
+      freeShippingThreshold: 0,
       issues,
     });
   } catch (err: unknown) {

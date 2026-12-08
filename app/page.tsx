@@ -98,16 +98,37 @@ export default async function HomePage() {
                   </span>
                 </div>
               )}
-              {!hasCustomHeroImage && spotlight && (
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 flex items-end justify-between text-white">
-                  <div>
+              {hasCustomHeroImage && hero.price && hero.price > 0 ? (
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 flex items-end justify-between gap-3 text-white">
+                  <div className="min-w-0">
                     <span className="text-xs uppercase tracking-wider text-neutral-200 block">
                       Featured Piece
                     </span>
-                    <span className="font-display text-lg font-medium">{spotlight.title}</span>
+                    <span className="font-display text-lg font-medium line-clamp-1">
+                      {hero.eyebrow || 'Signature Piece'}
+                    </span>
                   </div>
-                  <span className="text-sm font-semibold">{formatMoney(spotlight.base)}</span>
+                  <span className="text-base sm:text-lg font-semibold shrink-0">
+                    {formatMoney(hero.price)}
+                  </span>
                 </div>
+              ) : (
+                !hasCustomHeroImage &&
+                spotlight && (
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 flex items-end justify-between gap-3 text-white">
+                    <div className="min-w-0">
+                      <span className="text-xs uppercase tracking-wider text-neutral-200 block">
+                        Featured Piece
+                      </span>
+                      <span className="font-display text-lg font-medium line-clamp-1">
+                        {spotlight.title}
+                      </span>
+                    </div>
+                    <span className="text-sm sm:text-base font-semibold shrink-0">
+                      {formatMoney(hero.price && hero.price > 0 ? hero.price : spotlight.base)}
+                    </span>
+                  </div>
+                )
               )}
             </Link>
           </div>
@@ -230,9 +251,9 @@ export default async function HomePage() {
               </svg>
             </span>
             <h2 className="text-xs uppercase tracking-[0.14em] font-semibold text-ink mb-1">
-              Insured Dispatch
+              Free Delivery
             </h2>
-            <p className="text-xs text-ink-2">Velvet gift box &amp; tracking</p>
+            <p className="text-xs text-ink-2">Free insured dispatch &amp; velvet box</p>
           </Reveal>
         </div>
       </section>
