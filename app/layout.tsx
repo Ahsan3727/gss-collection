@@ -159,12 +159,12 @@ export default async function RootLayout({
         ...(settings.contact.email ? { email: settings.contact.email } : {}),
         ...(settings.contact.address
           ? {
-              address: {
-                '@type': 'PostalAddress',
-                streetAddress: settings.contact.address,
-                addressCountry: 'PK',
-              },
-            }
+            address: {
+              '@type': 'PostalAddress',
+              streetAddress: settings.contact.address,
+              addressCountry: 'PK',
+            },
+          }
           : {}),
         ...(sameAs.length > 0 ? { sameAs } : {}),
       },
