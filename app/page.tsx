@@ -62,8 +62,21 @@ export default async function HomePage() {
   const heroImageAlt = hasCustomHeroImage
     ? hero.imageAlt?.trim() || hero.headline
     : spotlight?.title || 'Handcrafted 925 sterling silver gemstone ring';
+  const rawHeroLink = hero.linkHref?.trim() || '';
+  const isKnownStoreHref =
+    rawHeroLink === '/' ||
+    rawHeroLink === '/deals' ||
+    rawHeroLink === '/search' ||
+    rawHeroLink === '/wishlist' ||
+    rawHeroLink === '/track-order' ||
+    rawHeroLink === '/cart' ||
+    rawHeroLink.startsWith('/collections/') ||
+    rawHeroLink.startsWith('/products/') ||
+    rawHeroLink.startsWith('/pages/');
   const heroLinkHref = hasCustomHeroImage
-    ? hero.linkHref?.trim() || '/collections/all'
+    ? isKnownStoreHref
+      ? rawHeroLink
+      : '/collections/all'
     : spotlight
       ? `/products/${spotlight.handle}`
       : '/collections/all';

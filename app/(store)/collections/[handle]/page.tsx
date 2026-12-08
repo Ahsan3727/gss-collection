@@ -2,7 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import ProductGrid from '@/components/store/ProductGrid';
-import CollectionFilters, { buildCollectionHref } from '@/components/store/CollectionFilters';
+import CollectionFilters from '@/components/store/CollectionFilters';
+import { buildCollectionHref } from '@/lib/collection-url';
 import { getCategoryBySlug } from '@/lib/categories';
 import {
   COLLECTION_PAGE_SIZE,
