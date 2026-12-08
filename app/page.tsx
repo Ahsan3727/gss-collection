@@ -77,7 +77,7 @@ export default async function HomePage() {
           <div className="md:col-span-5 md:order-2">
             <Link
               href={heroLinkHref}
-              className="group block relative aspect-[4/3] sm:aspect-square w-full max-w-md mx-auto bg-neutral-900 border border-neutral-800 overflow-hidden shadow-2xl"
+              className="group block relative aspect-[4/3] sm:aspect-square w-full max-w-md mx-auto bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-2xl"
             >
               {heroImageSrc ? (
                 <Image
