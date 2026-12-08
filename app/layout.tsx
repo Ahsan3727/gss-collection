@@ -3,14 +3,17 @@ import dynamic from 'next/dynamic';
 import localFont from 'next/font/local';
 import './globals.css';
 import Footer from '@/components/store/Footer';
+import RouteProgress from '@/components/store/RouteProgress';
+import WhatsAppConcierge from '@/components/store/WhatsAppConcierge';
 import { StoreFooterShell, StoreHeaderShell } from '@/components/store/StoreShell';
+import type { AnnouncementMessage } from '@/components/store/AnnouncementBar';
 import { CartProvider } from '@/lib/cart-context';
 import WebVitals from '@/components/store/WebVitals';
 import { getActiveCategories } from '@/lib/categories';
 import { getActiveDailyDeal } from '@/lib/deals';
 import { getStoreSettings } from '@/lib/settings';
 import { getSiteUrl } from '@/lib/env';
-import { formatDisplayPhone } from '@/lib/contact';
+import { formatDisplayPhone, whatsappLink } from '@/lib/contact';
 import { getCategoryHref, normalizeSocialUrl, type SocialPlatform } from '@/lib/types';
 
 const CartDrawer = dynamic(() => import('@/components/store/CartDrawer'));
@@ -79,14 +82,27 @@ export default async function RootLayout({
     getActiveCategories(),
     getActiveDailyDeal(),
   ]);
-  const dealAnnouncement =
-    activeDeal && activeDeal.info.showInAnnouncement
-      ? `${activeDeal.info.badgeLabel}: Save ${activeDeal.discountPct}% on ${activeDeal.product.title} — Shop Today's Deal →`
-      : settings.announcements?.[0];
-  const dealAnnouncementHref =
-    activeDeal && activeDeal.info.showInAnnouncement
-      ? `/products/${activeDeal.product.handle}`
-      : undefined;
+  const announcementMessages: AnnouncementMessage[] = [];
+  if (activeDeal && activeDeal.info.showInAnnouncement) {
+    announcementMessages.push({
+      text: `${activeDeal.info.badgeLabel}: Save ${activeDeal.discountPct}% on ${activeDeal.product.title} — Shop Today's Deal →`,
+      href: `/products/${activeDeal.product.handle}`,
+      isDeal: true,
+    });
+  }
+  for (const line of settings.announcements || []) {
+    const clean = (line || '').trim();
+    if (clean) {
+      announcementMessages.push({ text: clean });
+    }
+  }
+  const waConciergeHref =
+    whatsappLink(
+      settings.contact.phone,
+      'Hello GSS Collection! I would love assistance choosing a 925 silver piece.'
+    ) || undefined;
+  const dealAnnouncement = announcementMessages[0]?.text;
+  const dealAnnouncementHref = announcementMessages[0]?.href;
   const navCategories = activeCategories
     .filter((cat) => cat.showInNav)
     .map((cat) => ({
@@ -169,16 +185,21 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}
         />
         <CartProvider>
+          <RouteProgress />
           <StoreHeaderShell
             announcement={dealAnnouncement}
             announcementHref={dealAnnouncementHref}
+            announcements={announcementMessages}
             categories={navCategories}
+            hasActiveDeal={Boolean(activeDeal)}
+            whatsappHref={waConciergeHref}
           />
           <main id="main-content" className="flex-1">
             {children}
           </main>
           <StoreFooterShell>
             <Footer settings={settings} categories={navCategories} />
+            <WhatsAppConcierge href={waConciergeHref} />
           </StoreFooterShell>
           <CartDrawer />
         </CartProvider>

@@ -997,6 +997,20 @@ export default function ProductForm({
           })()}
         </div>
       </div>
+      {dirty && (
+        <div className="sticky bottom-16 lg:bottom-4 z-20 mt-6 bg-ink text-white px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs uppercase tracking-wider font-medium">
+            You have unsaved product changes
+          </span>
+          <button
+            type="submit"
+            disabled={busy}
+            className="min-h-[40px] px-5 bg-white text-ink text-xs uppercase tracking-wider font-semibold hover:bg-neutral-200 disabled:opacity-40"
+          >
+            {saving ? 'Saving...' : isEdit ? 'Save Now' : 'Publish Now'}
+          </button>
+        </div>
+      )}
       <ConfirmDialog
         open={archiveOpen}
         onOpenChange={setArchiveOpen}

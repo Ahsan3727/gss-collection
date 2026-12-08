@@ -14,6 +14,8 @@ vi.mock('next-auth', () => ({
 
 import { Product } from '@/lib/models/Product';
 import { Category } from '@/lib/models/Category';
+import { Discount } from '@/lib/models/Discount';
+import { Message } from '@/lib/models/Message';
 import { Page } from '@/lib/models/Page';
 import { Review } from '@/lib/models/Review';
 import { AdminUser } from '@/lib/models/AdminUser';
@@ -29,6 +31,17 @@ import {
   DELETE as archiveProduct,
 } from '@/app/api/products/[id]/route';
 import { PATCH as patchInventory } from '@/app/api/admin/inventory/route';
+import { GET as listAdminReviews } from '@/app/api/admin/reviews/route';
+import { POST as createDiscount } from '@/app/api/admin/discounts/route';
+import {
+  PATCH as patchDiscount,
+  DELETE as deleteDiscount,
+} from '@/app/api/admin/discounts/[id]/route';
+import {
+  GET as listInbox,
+  DELETE as deleteInbox,
+} from '@/app/api/admin/inbox/route';
+import { GET as searchProducts } from '@/app/api/search/route';
 import { GET as listPages, POST as createPage } from '@/app/api/admin/pages/route';
 import { GET as getPage, PATCH as patchPage } from '@/app/api/admin/pages/[slug]/route';
 import { GET as listCategories, POST as createCategory } from '@/app/api/admin/categories/route';
@@ -43,6 +56,7 @@ import { POST as postVitals } from '@/app/api/vitals/route';
 import {
   getApprovedReviews,
   getCollectionProducts,
+  getCollectionStoneFacets,
   getHomeCategoryShowcases,
   getHomeFeaturedProducts,
   getProductByHandle,
@@ -50,6 +64,7 @@ import {
   getStaticPageBySlug,
   isValidCollectionHandle,
 } from '@/lib/catalogue';
+import { getAdminDashboardData, getAdminNavCounts } from '@/lib/admin-dashboard';
 import { authOptions } from '@/lib/auth';
 import { DEFAULT_RING_SIZES, getStoreSettings, loadSettings } from '@/lib/settings';
 import { buildVariantSku } from '@/lib/pricing';
@@ -775,5 +790,182 @@ describe('Products, Inventory, Pages, Reviews, Vitals, Catalogue & Auth', () => 
     expect(settings.ringSizes?.ladies.map((r) => r.size)).toEqual(['5', '6']);
     expect(settings.ringSizes?.gents.map((r) => r.size)).toEqual(['9', '13']);
     expect(settings.ringSizes?.fitTip).toBe('Choose half size up for broad Signet bands.');
+  });
+
+  it('supports discounts toggle/delete, reviews moderation list, bulk inventory, inbox delete, dynamic stone facets, search suggest, and dashboard stats', async () => {
+    mockSessionState.session = {
+      user: { id: 'a1', email: 'admin@gsscollection.pk', name: 'Admin', role: 'admin' },
+    };
+
+    await Discount.deleteMany({});
+    await Message.deleteMany({});
+
+    // 1. Seed two active products with different stones, prices, and stock
+    const p1 = await Product.create({
+      id: 'facet-ring-1',
+      handle: 'facet-ruby-ring',
+      title: 'Royal Ruby Ring',
+      setting: 'halo',
+      family: 'solitaire',
+      band: 'slim',
+      cat: 'ladies',
+      kind: 'ring',
+      aud: 'women',
+      stones: ['ruby', 'garnet'],
+      base: 8500,
+      sizes: ['6', '7'],
+      variants: [
+        { sku: 'FR1-RUB-6', stone: 'ruby', size: '6', price: 8500, stock: 2 },
+        { sku: 'FR1-GAR-7', stone: 'garnet', size: '7', price: 8500, stock: 5 },
+      ],
+      inventory: new Map([
+        ['ruby:6', 2],
+        ['garnet:7', 5],
+      ]),
+      photos: ['/images/products/crimson-halo-ring-0.jpg'],
+      desc: 'Handcrafted ruby silver ring.',
+      status: 'active',
+    });
+
+    await Product.create({
+      id: 'facet-ring-2',
+      handle: 'facet-emerald-ring',
+      title: 'Atelier Emerald Signet',
+      setting: 'signet',
+      family: 'signet',
+      band: 'wide',
+      cat: 'gents',
+      kind: 'ring',
+      aud: 'men',
+      stones: ['emerald'],
+      base: 24000,
+      sizes: ['9'],
+      variants: [{ sku: 'FR2-EME-9', stone: 'emerald', size: '9', price: 24000, stock: 0 }],
+      inventory: new Map([['emerald:9', 0]]),
+      photos: ['/images/products/emerald-halo-oval-ring-0.jpg'],
+      desc: 'Heavy silver emerald signet.',
+      status: 'active',
+    });
+
+    // Dynamic facets include custom stone 'ruby' plus standard stones
+    const facets = await getCollectionStoneFacets('all');
+    expect(facets.map((f) => f.key)).toEqual(expect.arrayContaining(['ruby', 'garnet', 'emerald']));
+
+    // Price range & inStock filter
+    const under10k = await getCollectionProducts('all', '', 'newest', 1, 12, { maxPrice: 10000 });
+    expect(under10k.products.map((p) => p.handle)).toContain('facet-ruby-ring');
+    expect(under10k.products.map((p) => p.handle)).not.toContain('facet-emerald-ring');
+
+    const inStockOnly = await getCollectionProducts('all', '', 'newest', 1, 12, { inStock: true });
+    expect(inStockOnly.products.map((p) => p.handle)).toContain('facet-ruby-ring');
+    expect(inStockOnly.products.map((p) => p.handle)).not.toContain('facet-emerald-ring');
+
+    // Search suggest mode returns lightweight preview objects
+    const suggestRes = await searchProducts(
+      new Request('http://localhost/api/search?mode=suggest&q=ruby', {
+        headers: { 'x-forwarded-for': '10.30.0.1' },
+      })
+    );
+    expect(suggestRes.status).toBe(200);
+    const suggestJson = await suggestRes.json();
+    expect(suggestJson.count).toBeGreaterThanOrEqual(1);
+    expect(suggestJson.results[0]).toMatchObject({
+      handle: 'facet-ruby-ring',
+      photo: '/images/products/crimson-halo-ring-0.jpg',
+    });
+
+    // Bulk inventory PATCH
+    const bulkRes = await patchInventory(
+      jsonReq('http://localhost/api/admin/inventory', 'PATCH', {
+        updates: [
+          { productId: p1.id, sku: 'FR1-RUB-6', stone: 'ruby', size: '6', stock: 9 },
+          { productId: p1.id, sku: 'FR1-GAR-7', stone: 'garnet', size: '7', stock: 1 },
+        ],
+      })
+    );
+    expect(bulkRes.status).toBe(200);
+    const bulkJson = await bulkRes.json();
+    expect(bulkJson.updatedCount).toBe(2);
+    const reloadedP1 = await Product.findOne({ id: p1.id }).lean();
+    expect(reloadedP1?.variants.find((v) => v.sku === 'FR1-RUB-6')?.stock).toBe(9);
+    expect(reloadedP1?.variants.find((v) => v.sku === 'FR1-GAR-7')?.stock).toBe(1);
+
+    // Discount create -> toggle pause -> delete
+    const createdDiscountRes = await createDiscount(
+      jsonReq('http://localhost/api/admin/discounts', 'POST', {
+        code: 'LUXURY15',
+        type: 'pct',
+        value: 15,
+        minOrder: 5000,
+        limit: 50,
+      })
+    );
+    expect(createdDiscountRes.status).toBe(201);
+    const createdDiscountJson = await createdDiscountRes.json();
+    const discountId = String(createdDiscountJson.discount._id);
+
+    const pauseRes = await patchDiscount(
+      jsonReq(`http://localhost/api/admin/discounts/${discountId}`, 'PATCH', { active: false }),
+      { params: Promise.resolve({ id: discountId }) }
+    );
+    expect(pauseRes.status).toBe(200);
+    expect((await pauseRes.json()).discount.active).toBe(false);
+
+    const delDiscRes = await deleteDiscount(
+      new Request(`http://localhost/api/admin/discounts/${discountId}`, { method: 'DELETE' }),
+      { params: Promise.resolve({ id: discountId }) }
+    );
+    expect(delDiscRes.status).toBe(200);
+    expect(await Discount.findById(discountId)).toBeNull();
+
+    // Admin reviews list enriches with product title & counts
+    await Review.create([
+      { productId: p1.id, name: 'Zara', rating: 5, comment: 'Gorgeous sparkle!', approved: false },
+      { productId: p1.id, name: 'Bilal', rating: 4, comment: 'Great silver finish.', approved: true },
+    ]);
+    const pendingRevRes = await listAdminReviews(
+      new Request('http://localhost/api/admin/reviews?status=pending')
+    );
+    expect(pendingRevRes.status).toBe(200);
+    const pendingRevJson = await pendingRevRes.json();
+    expect(pendingRevJson.counts.pending).toBe(1);
+    expect(pendingRevJson.reviews[0].productTitle).toBe('Royal Ruby Ring');
+
+    // Inbox unread filter & DELETE
+    const msgUnread = await Message.create({
+      name: 'Nadia',
+      email: 'nadia@example.com',
+      phone: '03001234567',
+      message: 'Custom ring size inquiry',
+      read: false,
+    });
+    await Message.create({
+      name: 'Omar',
+      email: 'omar@example.com',
+      message: 'Already answered',
+      read: true,
+    });
+    const inboxRes = await listInbox(new Request('http://localhost/api/admin/inbox?unread=1'));
+    expect(inboxRes.status).toBe(200);
+    const inboxJson = await inboxRes.json();
+    expect(inboxJson.unreadCount).toBe(1);
+    expect(inboxJson.messages).toHaveLength(1);
+
+    const delMsgRes = await deleteInbox(
+      new Request(`http://localhost/api/admin/inbox?id=${String(msgUnread._id)}`, {
+        method: 'DELETE',
+      })
+    );
+    expect(delMsgRes.status).toBe(200);
+    expect(await Message.findById(msgUnread._id)).toBeNull();
+
+    // Dashboard & Nav counts helper
+    const navCounts = await getAdminNavCounts();
+    expect(navCounts.pendingReviews).toBeGreaterThanOrEqual(1);
+    expect(navCounts.lowStockCount).toBeGreaterThanOrEqual(2);
+
+    const dash = await getAdminDashboardData();
+    expect(dash.series14d).toHaveLength(14);
+    expect(dash.lowStockItems.length).toBeGreaterThanOrEqual(2);
   });
 });

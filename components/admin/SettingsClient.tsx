@@ -130,7 +130,7 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
   };
 
   return (
-    <form onSubmit={handleSave} className="max-w-3xl space-y-6 text-xs">
+    <form onSubmit={handleSave} className="space-y-6 text-xs">
       {status === 'error' && error && (
         <div
           role="alert"
@@ -607,6 +607,21 @@ export default function SettingsClient({ initialSettings }: { initialSettings: S
       >
         {status === 'saving' ? 'Saving Settings...' : 'Save Settings'}
       </button>
+
+      {dirty && (
+        <div className="sticky bottom-16 lg:bottom-4 z-20 bg-ink text-white px-4 py-3 shadow-xl flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs uppercase tracking-wider font-medium">
+            Unsaved store configuration changes
+          </span>
+          <button
+            type="submit"
+            disabled={status === 'saving' || heroUploading}
+            className="min-h-[40px] px-5 bg-white text-ink text-xs uppercase tracking-wider font-semibold hover:bg-neutral-200 disabled:opacity-40"
+          >
+            {status === 'saving' ? 'Saving...' : 'Apply Changes'}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

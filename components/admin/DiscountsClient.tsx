@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useSave } from '@/lib/use-save';
 import { formatMoney } from '@/lib/money';
+import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import type { DiscountRecord, DiscountType } from '@/lib/types';
 
 export default function DiscountsClient({ initialDiscounts }: { initialDiscounts: DiscountRecord[] }) {
@@ -12,6 +13,9 @@ export default function DiscountsClient({ initialDiscounts }: { initialDiscounts
   const [value, setValue] = useState<number>(10);
   const [minOrder, setMinOrder] = useState<number>(0);
   const [limit, setLimit] = useState<number>(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [rowError, setRowError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<DiscountRecord | null>(null);
   const { status, error, run, reset } = useSave();
 
   const inputClass =
@@ -43,88 +47,177 @@ export default function DiscountsClient({ initialDiscounts }: { initialDiscounts
     });
   };
 
+  const handleToggleActive = async (discount: DiscountRecord) => {
+    setBusyId(discount._id);
+    setRowError('');
+    try {
+      const res = await fetch(`/api/admin/discounts/${encodeURIComponent(discount._id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active: !discount.active }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || 'Failed to update discount');
+      setDiscounts((prev) =>
+        prev.map((d) => (d._id === discount._id ? { ...d, active: !discount.active } : d))
+      );
+    } catch (err: unknown) {
+      setRowError(err instanceof Error ? err.message : 'Failed to update discount');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (discount: DiscountRecord) => {
+    setBusyId(discount._id);
+    setRowError('');
+    try {
+      const res = await fetch(`/api/admin/discounts/${encodeURIComponent(discount._id)}`, {
+        method: 'DELETE',
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || 'Failed to delete discount');
+      setDiscounts((prev) => prev.filter((d) => d._id !== discount._id));
+    } catch (err: unknown) {
+      setRowError(err instanceof Error ? err.message : 'Failed to delete discount');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       {/* Existing codes */}
-      <div className="lg:col-span-7">
+      <div className="lg:col-span-7 space-y-4">
+        {rowError && (
+          <p role="alert" className="text-xs text-error bg-red-50 border border-red-200 p-3">
+            {rowError}
+          </p>
+        )}
+
         {discounts.length === 0 ? (
-          <div className="bg-white border border-line p-10 text-center text-xs text-ink-2">
+          <div className="bg-white border border-line p-10 text-center text-sm text-ink-2">
             No promo codes yet. Create your first code using the form.
           </div>
         ) : (
           <>
             {/* Mobile cards */}
             <div className="md:hidden space-y-3">
-              {discounts.map((d) => (
-                <div key={d._id} className="bg-white border border-line p-4 space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-sm font-bold text-ink">{d.code}</span>
-                    <span
-                      className={`px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${
-                        d.active ? 'bg-emerald-50 text-emerald-800' : 'bg-neutral-100 text-ink-2'
-                      }`}
-                    >
-                      {d.active ? 'Active' : 'Inactive'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-ink-2">
-                    <span>
-                      {d.type === 'pct'
-                        ? `${d.value}% Off`
-                        : d.type === 'fixed'
-                          ? `${formatMoney(d.value)} Off`
-                          : 'Free Shipping'}
-                    </span>
-                    <span>Min order: {d.minOrder > 0 ? formatMoney(d.minOrder) : 'None'}</span>
-                  </div>
-                  <div className="text-xs text-ink-2 pt-2 border-t border-line">
-                    Uses: {d.uses} {d.limit > 0 ? `/ ${d.limit}` : '(unlimited)'}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop table */}
-            <div className="hidden md:block bg-white border border-line overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-neutral-100 text-ink-2 uppercase tracking-wider border-b border-line">
-                  <tr>
-                    <th className="p-3.5 font-semibold">Code</th>
-                    <th className="p-3.5 font-semibold">Reward</th>
-                    <th className="p-3.5 font-semibold">Min Order</th>
-                    <th className="p-3.5 font-semibold text-center">Uses</th>
-                    <th className="p-3.5 font-semibold text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {discounts.map((d) => (
-                    <tr key={d._id} className="hover:bg-neutral-50">
-                      <td className="p-3.5 font-mono font-bold text-ink">{d.code}</td>
-                      <td className="p-3.5 text-ink">
+              {discounts.map((d) => {
+                const isBusy = busyId === d._id;
+                return (
+                  <div key={d._id} className="bg-white border border-line p-4 space-y-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-ink">{d.code}</span>
+                      <span
+                        className={`px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${
+                          d.active ? 'bg-emerald-50 text-emerald-800' : 'bg-neutral-100 text-ink-2'
+                        }`}
+                      >
+                        {d.active ? 'Active' : 'Paused'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-ink-2">
+                      <span>
                         {d.type === 'pct'
                           ? `${d.value}% Off`
                           : d.type === 'fixed'
                             ? `${formatMoney(d.value)} Off`
                             : 'Free Shipping'}
-                      </td>
-                      <td className="p-3.5 text-ink-2">
-                        {d.minOrder > 0 ? formatMoney(d.minOrder) : 'None'}
-                      </td>
-                      <td className="p-3.5 text-center font-mono">
-                        {d.uses}
-                        {d.limit > 0 ? ` / ${d.limit}` : ''}
-                      </td>
-                      <td className="p-3.5 text-right">
-                        <span
-                          className={`px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${
-                            d.active ? 'bg-emerald-50 text-emerald-800' : 'bg-neutral-100 text-ink-2'
-                          }`}
-                        >
-                          {d.active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                      </span>
+                      <span>Min order: {d.minOrder > 0 ? formatMoney(d.minOrder) : 'None'}</span>
+                    </div>
+                    <div className="text-xs text-ink-2">
+                      Uses: {d.uses} {d.limit > 0 ? `/ ${d.limit}` : '(unlimited)'}
+                    </div>
+                    <div className="pt-2 border-t border-line flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleActive(d)}
+                        className="flex-1 min-h-[44px] border border-line hover:border-ink text-ink uppercase tracking-wider font-semibold disabled:opacity-40"
+                      >
+                        {d.active ? 'Pause' : 'Enable'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => setDeleteTarget(d)}
+                        className="min-h-[44px] px-4 border border-red-200 text-error hover:bg-red-50 uppercase tracking-wider font-semibold disabled:opacity-40"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden md:block bg-white border border-line overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-neutral-100 text-ink-2 text-xs uppercase tracking-wider border-b border-line">
+                  <tr>
+                    <th className="p-3.5 font-semibold">Code</th>
+                    <th className="p-3.5 font-semibold">Reward</th>
+                    <th className="p-3.5 font-semibold">Min Order</th>
+                    <th className="p-3.5 font-semibold text-center">Uses</th>
+                    <th className="p-3.5 font-semibold">Status</th>
+                    <th className="p-3.5 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {discounts.map((d) => {
+                    const isBusy = busyId === d._id;
+                    return (
+                      <tr key={d._id} className="hover:bg-neutral-50">
+                        <td className="p-3.5 font-mono font-bold text-ink">{d.code}</td>
+                        <td className="p-3.5 text-ink">
+                          {d.type === 'pct'
+                            ? `${d.value}% Off`
+                            : d.type === 'fixed'
+                              ? `${formatMoney(d.value)} Off`
+                              : 'Free Shipping'}
+                        </td>
+                        <td className="p-3.5 text-ink-2 text-xs">
+                          {d.minOrder > 0 ? formatMoney(d.minOrder) : 'None'}
+                        </td>
+                        <td className="p-3.5 text-center font-mono text-xs">
+                          {d.uses}
+                          {d.limit > 0 ? ` / ${d.limit}` : ''}
+                        </td>
+                        <td className="p-3.5">
+                          <span
+                            className={`px-2 py-0.5 text-xs font-semibold uppercase tracking-wider ${
+                              d.active ? 'bg-emerald-50 text-emerald-800' : 'bg-neutral-100 text-ink-2'
+                            }`}
+                          >
+                            {d.active ? 'Active' : 'Paused'}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleToggleActive(d)}
+                              className="min-h-[38px] px-3 border border-line hover:border-ink text-xs uppercase tracking-wider font-semibold text-ink disabled:opacity-40"
+                            >
+                              {d.active ? 'Pause' : 'Enable'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setDeleteTarget(d)}
+                              className="min-h-[38px] px-3 border border-red-200 text-error hover:bg-red-50 text-xs uppercase tracking-wider font-semibold disabled:opacity-40"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -249,6 +342,22 @@ export default function DiscountsClient({ initialDiscounts }: { initialDiscounts
           </button>
         </form>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Delete discount code?"
+        description={
+          deleteTarget
+            ? `Remove promo code "${deleteTarget.code}" permanently? Customers will no longer be able to apply it at checkout.`
+            : ''
+        }
+        confirmLabel="Delete Code"
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) void handleDelete(deleteTarget);
+        }}
+      />
     </div>
   );
 }

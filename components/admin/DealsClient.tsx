@@ -440,7 +440,7 @@ export default function DealsClient({
                 key={key}
                 type="button"
                 onClick={() => setFilterTab(key)}
-                className={`px-3 min-h-[40px] text-xs uppercase tracking-wider font-semibold border transition ${
+                className={`px-3 min-h-[44px] text-xs uppercase tracking-wider font-semibold border transition ${
                   filterTab === key
                     ? 'bg-ink text-white border-ink'
                     : 'bg-white text-ink-2 border-line hover:border-ink'

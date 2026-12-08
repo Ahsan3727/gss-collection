@@ -87,7 +87,7 @@ export default function AdminCredentialsCard({ currentEmail }: { currentEmail: s
   return (
     <section
       aria-labelledby="admin-credentials-heading"
-      className="max-w-3xl mt-8 bg-white border border-line p-5 md:p-6 text-xs"
+      className="bg-white border border-line p-5 md:p-6 text-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 mb-4">
         <div>

@@ -9,6 +9,8 @@ import DailyCountdown from './DailyCountdown';
 import { STONES } from '@/lib/constants';
 import { formatMoney } from '@/lib/money';
 import { useCart } from '@/lib/cart-context';
+import { useWishlist } from '@/lib/wishlist';
+import { recordRecentlyViewed } from '@/lib/recently-viewed';
 import { productStoneDelta, resolveDealVariantSelection } from '@/lib/pricing';
 import { whatsappLink } from '@/lib/contact';
 import { formatDealBadge } from '@/lib/deals-shared';
@@ -16,6 +18,10 @@ import { inferKindSlug, resolveKindInfo } from '@/lib/kinds-shared';
 import type { PageImage, ProductRecord, RingSizesConfig } from '@/lib/types';
 
 const SizeGuideModal = dynamic(() => import('./SizeGuideModal'), {
+  ssr: false,
+});
+
+const PhotoLightbox = dynamic(() => import('./PhotoLightbox'), {
   ssr: false,
 });
 
@@ -36,6 +42,7 @@ export default function ProductDetailClient({
 }: ProductDetailClientProps) {
   const router = useRouter();
   const { addItem } = useCart();
+  const { isSaved, toggle: toggleSaved } = useWishlist();
 
   const stonesList = product.stones && product.stones.length > 0 ? product.stones : ['garnet'];
   const sizesList = product.sizes && product.sizes.length > 0 ? product.sizes : ['7'];
@@ -44,22 +51,19 @@ export default function ProductDetailClient({
   const [selectedSize, setSelectedSize] = useState<string>(sizesList[0]);
   const [activePhotoIdx, setActivePhotoIdx] = useState<number>(0);
   const [showSizeModal, setShowSizeModal] = useState<boolean>(false);
+  const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
   const [showStickyBar, setShowStickyBar] = useState<boolean>(false);
-  const [isWishlisted, setIsWishlisted] = useState<boolean>(false);
+  const [justAdded, setJustAdded] = useState<boolean>(false);
+  const [heartPop, setHeartPop] = useState<boolean>(false);
+  const [openAccordion, setOpenAccordion] = useState<string>('craft');
 
   const galleryRef = useRef<HTMLDivElement>(null);
   const mainCtaRef = useRef<HTMLDivElement>(null);
+  const isWishlisted = isSaved(product.handle);
 
+  // Record product view for the Recently Viewed rail
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('gss_wishlist');
-      const list = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(list)) {
-        setIsWishlisted(list.includes(product.handle));
-      }
-    } catch {
-      // Ignore storage errors
-    }
+    recordRecentlyViewed(product.handle);
   }, [product.handle]);
 
   // Show compact sticky mobile Add-to-Bag bar whenever the main purchase button leaves the screen.
@@ -110,10 +114,11 @@ export default function ProductDetailClient({
   const coverPhoto = hasPhotos ? photos[activePhotoIdx] || photos[0] : null;
 
   const scrollToSlide = (idx: number) => {
-    setActivePhotoIdx(idx);
+    const clamped = Math.min(Math.max(0, idx), Math.max(0, photos.length - 1));
+    setActivePhotoIdx(clamped);
     const el = galleryRef.current;
     if (!el) return;
-    el.scrollTo({ left: idx * el.clientWidth, behavior: 'smooth' });
+    el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
   };
 
   const handleGalleryScroll = () => {
@@ -142,6 +147,8 @@ export default function ProductDetailClient({
       qty: 1,
       sku: resolved.sku,
     });
+    setJustAdded(true);
+    window.setTimeout(() => setJustAdded(false), 1100);
   };
 
   const handleBuyNow = () => {
@@ -151,20 +158,10 @@ export default function ProductDetailClient({
   };
 
   const toggleWishlist = () => {
-    try {
-      const raw = localStorage.getItem('gss_wishlist');
-      let list: string[] = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(list)) list = [];
-      if (list.includes(product.handle)) {
-        list = list.filter((h) => h !== product.handle);
-        setIsWishlisted(false);
-      } else {
-        list.push(product.handle);
-        setIsWishlisted(true);
-      }
-      localStorage.setItem('gss_wishlist', JSON.stringify(list));
-    } catch {
-      // Ignore storage failures
+    const nowSaved = toggleSaved(product.handle);
+    if (nowSaved) {
+      setHeartPop(true);
+      window.setTimeout(() => setHeartPop(false), 380);
     }
   };
 
@@ -181,12 +178,73 @@ export default function ProductDetailClient({
     `Hello GSS Collection, I would like to order: ${product.title} (${stoneDef.name}, ${sizeText}, ${formattedPriceText}). Link: ${cleanBaseUrl}/products/${product.handle}`
   );
 
+  const accordions = [
+    {
+      id: 'craft',
+      title: 'Craftsmanship & Specifications',
+      body: (
+        <ul className="space-y-1.5 text-xs sm:text-sm text-ink-2">
+          <li>
+            <span className="font-medium text-ink">Metal:</span>{' '}
+            {isStone ? 'Loose natural earth-mined specimen' : 'Solid Hallmarked 925 Sterling Silver'}
+          </li>
+          <li>
+            <span className="font-medium text-ink">Gemstone:</span> {stoneDef.name} (Mohs hardness{' '}
+            {stoneDef.mohs.join(' – ')})
+          </li>
+          {product.weight ? (
+            <li>
+              <span className="font-medium text-ink">Approximate Weight:</span> {product.weight} g
+            </li>
+          ) : null}
+          {product.width ? (
+            <li>
+              <span className="font-medium text-ink">Band / Face Width:</span> {product.width} mm
+            </li>
+          ) : null}
+          {resolved.sku ? (
+            <li>
+              <span className="font-medium text-ink">Atelier SKU:</span>{' '}
+              <span className="font-mono">{resolved.sku}</span>
+            </li>
+          ) : null}
+        </ul>
+      ),
+    },
+    {
+      id: 'care',
+      title: `${stoneDef.name} & 925 Silver Care`,
+      body: (
+        <div className="space-y-2 text-xs sm:text-sm text-ink-2 leading-relaxed">
+          <p>{stoneDef.care}</p>
+          <p>
+            Store your sterling silver in the provided velvet presentation box away from direct
+            perfume, chlorine, and humidity to preserve its mirror finish.
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: 'shipping',
+      title: 'Insured Delivery & Returns',
+      body: (
+        <div className="space-y-2 text-xs sm:text-sm text-ink-2 leading-relaxed">
+          <p>
+            Dispatched in a signature velvet gift box with tracked courier delivery nationwide
+            across Pakistan (2–4 working days). Cash on Delivery and Direct Bank Transfer accepted.
+          </p>
+          <p>Free standard delivery automatically applies on qualifying orders over Rs. 15,000.</p>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-start">
-        {/* Swipeable Media Gallery */}
-        <div className="flex flex-col gap-3 min-w-0">
-          <div className="relative bg-mist border border-line overflow-hidden">
+        {/* Sticky Desktop / Swipeable Mobile Media Gallery */}
+        <div className="flex flex-col gap-3 min-w-0 lg:sticky lg:top-32">
+          <div className="relative bg-mist border border-line overflow-hidden group">
             {hasPhotos ? (
               <div
                 ref={galleryRef}
@@ -200,13 +258,13 @@ export default function ProductDetailClient({
                     scrollToSlide(activePhotoIdx - 1);
                   }
                 }}
-                className="flex w-full snap-x snap-mandatory overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ink [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="flex w-full snap-x snap-mandatory overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-ink no-scrollbar"
                 aria-label="Product gallery"
               >
                 {photos.map((photoUrl, idx) => (
                   <div
                     key={`${photoUrl}-${idx}`}
-                    className="relative aspect-square w-full shrink-0 snap-center"
+                    className="relative aspect-square w-full shrink-0 snap-center overflow-hidden"
                   >
                     <Image
                       src={photoUrl}
@@ -214,7 +272,7 @@ export default function ProductDetailClient({
                       fill
                       priority={idx === 0}
                       sizes="(max-width: 1024px) 100vw, 50vw"
-                      className="object-cover"
+                      className="object-cover transition-transform duration-700 ease-luxury lg:group-hover:scale-[1.04]"
                     />
                   </div>
                 ))}
@@ -225,20 +283,62 @@ export default function ProductDetailClient({
               </div>
             )}
 
+            {/* Desktop Prev/Next Overlay Controls */}
+            {hasPhotos && photos.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => scrollToSlide(activePhotoIdx > 0 ? activePhotoIdx - 1 : photos.length - 1)}
+                  aria-label="Previous product photo"
+                  className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] items-center justify-center rounded-full bg-white/90 text-ink border border-line shadow-sm opacity-90 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white transition-all duration-200"
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSlide(activePhotoIdx < photos.length - 1 ? activePhotoIdx + 1 : 0)}
+                  aria-label="Next product photo"
+                  className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] items-center justify-center rounded-full bg-white/90 text-ink border border-line shadow-sm opacity-90 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 hover:bg-white transition-all duration-200"
+                >
+                  →
+                </button>
+              </>
+            )}
+
+            {/* Full-screen Zoom Trigger */}
+            {hasPhotos && (
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                aria-label="Open full-screen photo zoom"
+                className="absolute bottom-3 left-3 min-h-[40px] px-3 bg-white/92 backdrop-blur-md border border-line text-ink text-xs uppercase tracking-wider font-medium flex items-center gap-1.5 hover:bg-white hover:border-ink transition-colors shadow-sm"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="1.6"
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"
+                  />
+                </svg>
+                <span>Zoom</span>
+              </button>
+            )}
+
             {/* Wishlist toggle */}
             <button
               type="button"
               onClick={toggleWishlist}
               aria-pressed={isWishlisted}
-              aria-label={isWishlisted ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`}
-              className={`absolute top-3 right-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full backdrop-blur-md transition ${
-                isWishlisted
-                  ? 'bg-ink text-white'
-                  : 'bg-white/90 text-ink hover:bg-white'
+              aria-label={
+                isWishlisted ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`
+              }
+              className={`absolute top-3 right-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full backdrop-blur-md transition-colors shadow-sm ${
+                isWishlisted ? 'bg-ink text-white' : 'bg-white/90 text-ink hover:bg-white'
               }`}
             >
               <svg
-                className="w-5 h-5"
+                className={`w-5 h-5 ${heartPop ? 'animate-heart-pop' : ''}`}
                 fill={isWishlisted ? 'currentColor' : 'none'}
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -269,25 +369,25 @@ export default function ProductDetailClient({
                   >
                     <span
                       aria-hidden="true"
-                      className={`w-2.5 h-2.5 rounded-full transition ${
-                        activePhotoIdx === idx ? 'bg-ink' : 'bg-neutral-300'
+                      className={`h-2 rounded-full transition-all duration-300 ease-luxury ${
+                        activePhotoIdx === idx ? 'w-5 bg-ink' : 'w-2 bg-neutral-300'
                       }`}
                     />
                   </button>
                 ))}
               </div>
 
-              <div className="flex gap-3 overflow-x-auto pb-1">
+              <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
                 {photos.map((photo, idx) => (
                   <button
                     key={`${photo}-thumb-${idx}`}
                     type="button"
                     onClick={() => scrollToSlide(idx)}
                     aria-label={`Select photo ${idx + 1}`}
-                    className={`relative w-20 h-20 shrink-0 bg-ground border overflow-hidden transition ${
+                    className={`relative w-20 h-20 shrink-0 bg-ground border overflow-hidden transition-all duration-200 ${
                       activePhotoIdx === idx
                         ? 'border-ink ring-1 ring-ink'
-                        : 'border-line hover:border-neutral-400'
+                        : 'border-line opacity-75 hover:opacity-100 hover:border-neutral-400'
                     }`}
                   >
                     <Image
@@ -391,7 +491,7 @@ export default function ProductDetailClient({
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedStone(st)}
-                      className={`flex items-center gap-2 px-3.5 min-h-[44px] text-xs border transition ${
+                      className={`flex items-center gap-2 px-3.5 min-h-[44px] text-xs border transition-all active:scale-[0.98] ${
                         isSelected
                           ? 'border-ink bg-ground text-ink font-semibold ring-1 ring-ink'
                           : 'border-line hover:border-neutral-400 text-ink-2'
@@ -442,7 +542,7 @@ export default function ProductDetailClient({
                         type="button"
                         aria-pressed={isSelected}
                         onClick={() => setSelectedSize(sz)}
-                        className={`min-w-[44px] min-h-[44px] px-2 text-sm font-medium border flex items-center justify-center transition ${
+                        className={`min-w-[44px] min-h-[44px] px-2 text-sm font-medium border flex items-center justify-center transition-all active:scale-[0.97] ${
                           isSelected
                             ? 'border-ink bg-ink text-white'
                             : 'border-line hover:border-neutral-400 text-ink bg-white'
@@ -478,15 +578,25 @@ export default function ProductDetailClient({
                 type="button"
                 onClick={handleAddToCart}
                 disabled={isOutOfStock}
-                className="flex-1 bg-ink text-white min-h-[48px] px-6 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-neutral-800 transition disabled:opacity-40"
+                className={`btn-sheen flex-1 min-h-[48px] px-6 text-xs uppercase tracking-[0.2em] font-semibold transition-all active:scale-[0.98] disabled:opacity-40 ${
+                  justAdded
+                    ? 'bg-ok text-white'
+                    : 'bg-ink text-white hover:bg-neutral-800'
+                }`}
               >
-                {!isAvailablePrice ? 'Unavailable' : isOutOfStock ? 'Sold Out' : 'Add to Shopping Bag'}
+                {!isAvailablePrice
+                  ? 'Unavailable'
+                  : isOutOfStock
+                  ? 'Sold Out'
+                  : justAdded
+                  ? 'Added to Bag ✓'
+                  : 'Add to Shopping Bag'}
               </button>
               <button
                 type="button"
                 onClick={handleBuyNow}
                 disabled={isOutOfStock}
-                className="flex-1 border border-ink text-ink min-h-[48px] px-6 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-ground transition disabled:opacity-40"
+                className="flex-1 border border-ink text-ink min-h-[48px] px-6 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-ground active:scale-[0.98] transition-all disabled:opacity-40"
               >
                 Buy Now
               </button>
@@ -497,15 +607,47 @@ export default function ProductDetailClient({
                 href={waHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full border border-ok text-ok bg-emerald-50/40 min-h-[48px] text-xs uppercase tracking-[0.16em] font-semibold flex items-center justify-center gap-2 hover:bg-emerald-50 transition"
+                className="w-full border border-ok text-ok bg-emerald-50/40 min-h-[48px] text-xs uppercase tracking-[0.16em] font-semibold flex items-center justify-center gap-2 hover:bg-emerald-50 transition-colors"
               >
                 Order via WhatsApp Direct
               </a>
             )}
           </div>
 
+          {/* Smooth Luxury Details Accordions */}
+          <div className="mt-8 border-t border-line divide-y divide-line">
+            {accordions.map((item) => {
+              const isOpen = openAccordion === item.id;
+              return (
+                <div key={item.id}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenAccordion((prev) => (prev === item.id ? '' : item.id))}
+                    className="w-full min-h-[48px] py-3 flex items-center justify-between gap-3 text-left text-xs uppercase tracking-[0.15em] font-semibold text-ink hover:text-ink-2 transition-colors"
+                  >
+                    <span>{item.title}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`text-base font-light transition-transform duration-300 ease-luxury ${
+                        isOpen ? 'rotate-45' : 'rotate-0'
+                      }`}
+                    >
+                      +
+                    </span>
+                  </button>
+                  <div className="accordion-grid" data-open={isOpen ? 'true' : 'false'}>
+                    <div>
+                      <div className="pb-4">{item.body}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
           {/* Trust Badges */}
-          <div className="mt-8 pt-6 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-ink-2">
+          <div className="mt-6 pt-6 border-t border-line grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-ink-2">
             <div className="flex items-start gap-2.5">
               <span className="text-ink font-bold" aria-hidden="true">✓</span>
               <div>
@@ -532,7 +674,7 @@ export default function ProductDetailClient({
 
       {/* Mobile Sticky Add-to-Bag Bar */}
       {showStickyBar && (
-        <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+        <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-md border-t border-line px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3 animate-sheet-up">
           <div className="min-w-0">
             <span className="font-semibold text-sm text-ink block truncate">
               {currentPrice !== null ? formatMoney(currentPrice) : 'Unavailable'}
@@ -545,7 +687,7 @@ export default function ProductDetailClient({
             type="button"
             onClick={handleAddToCart}
             disabled={isOutOfStock}
-            className="bg-ink text-white px-5 min-h-[44px] text-xs uppercase tracking-[0.16em] font-semibold shrink-0 hover:bg-neutral-800 disabled:opacity-40"
+            className="btn-sheen bg-ink text-white px-5 min-h-[44px] text-xs uppercase tracking-[0.16em] font-semibold shrink-0 hover:bg-neutral-800 active:scale-[0.98] transition-all disabled:opacity-40"
           >
             {!isAvailablePrice ? 'Unavailable' : isOutOfStock ? 'Sold Out' : 'Add to Bag'}
           </button>
@@ -559,6 +701,16 @@ export default function ProductDetailClient({
           ringSizes={ringSizes}
           guideImages={sizeGuideImages}
           defaultAudience={product.cat === 'gents' || product.aud === 'men' ? 'gents' : 'ladies'}
+        />
+      )}
+
+      {hasPhotos && (
+        <PhotoLightbox
+          open={lightboxOpen}
+          onOpenChange={setLightboxOpen}
+          photos={photos}
+          initialIndex={activePhotoIdx}
+          title={product.title}
         />
       )}
     </>

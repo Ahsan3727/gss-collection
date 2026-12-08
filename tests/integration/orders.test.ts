@@ -524,7 +524,7 @@ describe('Storefront & Order API integration (MongoMemoryServer)', () => {
         message: 'Do you resize rings?',
       })
     );
-    const inboxRes = await getAdminInbox();
+    const inboxRes = await getAdminInbox(new Request('http://localhost/api/admin/inbox'));
     const inboxJson = await inboxRes.json();
     expect(inboxJson.messages).toHaveLength(1);
     const msgPatch = await patchAdminInbox(

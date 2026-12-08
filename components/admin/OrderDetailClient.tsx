@@ -47,8 +47,54 @@ export default function OrderDetailClient({ initialOrder }: { initialOrder: Orde
   );
 
   return (
-    <div className="max-w-site mx-auto px-4 md:px-6 py-8 md:py-10">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-line pb-6 mb-6 gap-4">
+    <div className="max-w-site mx-auto px-4 md:px-6 py-8 md:py-10 print:py-0 print:px-0">
+      {/* Print-Only Clean Packing Slip Header */}
+      <div className="hidden print:block border-b-2 border-black pb-4 mb-6">
+        <div className="flex items-start justify-between gap-6">
+          <div>
+            <p className="font-display text-2xl font-semibold uppercase tracking-[0.16em] text-black">
+              GSS Collection
+            </p>
+            <p className="text-xs uppercase tracking-[0.14em] text-neutral-700 mt-0.5">
+              Official Packing Slip &amp; Dispatch Receipt
+            </p>
+          </div>
+          <div className="text-right text-xs">
+            <p className="font-bold text-base text-black">{order.orderNo}</p>
+            <p className="text-neutral-700">
+              {new Date(order.createdAt).toLocaleDateString('en-PK', { dateStyle: 'long' })}
+            </p>
+            <p className="uppercase font-semibold mt-0.5">
+              {order.payMethod === 'cod' ? 'Cash on Delivery (COD)' : 'Bank Transfer'} · {order.payStatus}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 pt-3 border-t border-neutral-300 grid grid-cols-2 gap-4 text-xs">
+          <div>
+            <p className="font-bold uppercase tracking-wider mb-1">Ship To</p>
+            <p className="font-semibold text-black">{order.address.name}</p>
+            <p>{order.address.line1}</p>
+            {order.address.line2 && <p>{order.address.line2}</p>}
+            <p>
+              {order.address.city}
+              {order.address.state ? `, ${order.address.state}` : ''} · {order.address.country}
+            </p>
+          </div>
+          <div>
+            <p className="font-bold uppercase tracking-wider mb-1">Customer Contact</p>
+            <p>{order.contact.phone}</p>
+            <p>{order.contact.email}</p>
+            {order.tracking?.number && (
+              <p className="mt-1 font-mono">
+                Tracking: {order.tracking.carrier ? `${order.tracking.carrier} — ` : ''}
+                {order.tracking.number}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-line pb-6 mb-6 gap-4 print:hidden">
         <div>
           <div className="flex items-center gap-3">
             <Link
@@ -101,9 +147,9 @@ export default function OrderDetailClient({ initialOrder }: { initialOrder: Orde
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start print:block">
         <div className="lg:col-span-8 space-y-6">
-          <div className="bg-white border border-line p-5 sm:p-6 shadow-sm">
+          <div className="bg-white border border-line p-5 sm:p-6 shadow-sm print:border-0 print:shadow-none print:p-0 print-break-avoid">
             <h2 className="font-display text-xl font-medium text-ink mb-4 pb-3 border-b border-line">
               Purchased Jewellery ({order.items.length})
             </h2>
@@ -167,7 +213,7 @@ export default function OrderDetailClient({ initialOrder }: { initialOrder: Orde
             </div>
           </div>
 
-          <div className="bg-white border border-line p-5 sm:p-6 shadow-sm">
+          <div className="bg-white border border-line p-5 sm:p-6 shadow-sm print:hidden">
             <h2 className="font-display text-xl font-medium text-ink mb-4 pb-3 border-b border-line">
               Fulfillment Log &amp; Timeline
             </h2>
@@ -190,7 +236,7 @@ export default function OrderDetailClient({ initialOrder }: { initialOrder: Orde
           </div>
         </div>
 
-        <div className="lg:col-span-4 space-y-6">
+        <div className="lg:col-span-4 space-y-6 print:hidden">
           <div className="bg-white border border-line p-5 sm:p-6 shadow-sm space-y-4">
             <h3 className="text-xs uppercase tracking-wider font-semibold text-ink border-b border-line pb-2">
               Update Fulfillment Status

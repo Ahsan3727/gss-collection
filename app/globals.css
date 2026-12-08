@@ -5,6 +5,7 @@
 :root {
   --ink: #0B0B0B;
   --ink-2: #525252;
+  --ink-3: #6E6E6E;
   --ground: #F5F5F3;
   --mist: #EEEEEC;
   --line: #E2E2DF;
@@ -15,6 +16,8 @@
   --ok: #1B6B3A;
   --gold: #8A5300;
   --maxw: 1320px;
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
 }
 
 body {
@@ -43,6 +46,120 @@ textarea {
   outline-offset: 2px;
 }
 
+/* Luxury metallic sheen sweep on primary CTAs */
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 48%,
+    rgba(255, 255, 255, 0.04) 60%,
+    transparent 80%
+  );
+  transform: translateX(-130%) skewX(-18deg);
+  transition: transform 720ms var(--ease-luxury);
+  pointer-events: none;
+}
+
+.btn-sheen:hover::after,
+.btn-sheen:focus-visible::after {
+  transform: translateX(130%) skewX(-18deg);
+}
+
+/* Subtle light-on-dark sheen variant for white buttons */
+.btn-sheen-dark::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(11, 11, 11, 0.12) 48%,
+    rgba(11, 11, 11, 0.03) 60%,
+    transparent 80%
+  );
+}
+
+/* Center-out luxury hairline underline for desktop nav */
+.nav-link-underline {
+  position: relative;
+}
+
+.nav-link-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  height: 1.5px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 280ms var(--ease-luxury);
+}
+
+.nav-link-underline:hover::after,
+.nav-link-underline:focus-visible::after,
+.nav-link-underline[data-active='true']::after {
+  transform: scaleX(1);
+}
+
+/* Smooth GPU-friendly grid accordion */
+.accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 300ms var(--ease-luxury);
+}
+
+.accordion-grid[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+
+.accordion-grid > div {
+  overflow: hidden;
+}
+
+/* Metallic silver shimmer skeleton */
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #eeeeec 0%,
+    #f9f9f7 45%,
+    #e5e5e1 55%,
+    #eeeeec 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Clean scrollable strip without visible scrollbars */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Clean B&W packing slip print mode */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -51,5 +168,9 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .btn-sheen::after {
+    display: none !important;
   }
 }

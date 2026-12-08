@@ -12,6 +12,7 @@ import { getSiteUrl } from '@/lib/env';
 import { totalProductStock } from '@/lib/pricing';
 
 const ProductReviews = dynamic(() => import('@/components/store/ProductReviews'));
+const RecentlyViewed = dynamic(() => import('@/components/store/RecentlyViewed'));
 
 export const revalidate = 300;
 
@@ -233,6 +234,8 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           <ProductGrid products={related} />
         </div>
       )}
+
+      <RecentlyViewed excludeHandle={product.handle} />
     </div>
   );
 }

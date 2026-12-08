@@ -569,4 +569,72 @@ test.describe('GSS Collection Mobile Storefront & Admin E2E', () => {
       await assertNoAxeViolations(page, route);
     }
   });
+
+  test('laptop 1280x800 storefront search overlay, photo lightbox, filter sheet, reduced motion, and admin sidebar/reviews', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // 1. Storefront 2-tier desktop header & zero overflow/axe violations
+    await page.goto('/');
+    await assertNoHorizontalOverflow(page, '/ (laptop)');
+    await assertNoAxeViolations(page, '/ (laptop)');
+
+    // 2. Instant Search Overlay opens & suggests live matches
+    await page.getByRole('button', { name: /Search store/i }).click();
+    const searchDialog = page.getByRole('dialog');
+    await expect(searchDialog).toBeVisible();
+    await searchDialog.getByLabel(/Search jewellery catalogue/i).fill('Crimson');
+    await expect(searchDialog.getByRole('link', { name: /Crimson Halo Ring/i })).toBeVisible();
+    await assertNoAxeViolations(page, 'search-overlay-open');
+    await searchDialog.getByRole('button', { name: /Close search/i }).click();
+    await expect(searchDialog).toBeHidden();
+
+    // 3. Collection dynamic Filter & Sort drawer on laptop
+    await page.goto('/collections/all');
+    await assertNoHorizontalOverflow(page, '/collections/all (laptop)');
+    await page.getByRole('button', { name: /Filter & Sort/i }).click();
+    const filterSheet = page.getByRole('dialog');
+    await expect(filterSheet).toBeVisible();
+    await expect(filterSheet.getByText(/Price Range/i)).toBeVisible();
+    await assertNoAxeViolations(page, 'filter-sheet-open');
+    await filterSheet.getByRole('button', { name: /Close filters/i }).click();
+
+    // 4. PDP full-screen Photo Lightbox zoom & accordion
+    await page.goto('/products/crimson-halo-ring');
+    await assertNoHorizontalOverflow(page, '/products/crimson-halo-ring (laptop)');
+    await page.getByRole('button', { name: /Open full-screen photo zoom/i }).click();
+    const lightbox = page.getByRole('dialog');
+    await expect(lightbox).toBeVisible();
+    await lightbox.getByRole('button', { name: /Zoom 2×/i }).click();
+    await expect(lightbox.getByRole('button', { name: /Reset Zoom/i })).toBeVisible();
+    await lightbox.getByRole('button', { name: /Close photo zoom/i }).click();
+    await expect(lightbox).toBeHidden();
+
+    // 5. Reduced motion still renders all storefront content cleanly visible
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /Ladies Rings/i })).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // 6. Admin Desktop Sidebar, Dashboard SVG chart, and /admin/reviews page
+    await page.context().clearCookies();
+    await page.goto('/admin/login');
+    await page.getByLabel(/Administrator Email/i).fill(ADMIN_EMAIL);
+    await page.getByLabel(/^Password$/i).fill(ADMIN_PASSWORD);
+    await page.getByRole('button', { name: /Sign In|Authenticate|Log In/i }).click();
+    await expect(page).toHaveURL(/\/admin(\/(?!login).*)?$/, { timeout: 15000 });
+
+    const sidebar = page.getByRole('complementary', { name: /Admin sidebar/i });
+    await expect(sidebar).toBeVisible();
+    await expect(page.getByRole('img', { name: /Bar chart of daily revenue/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page, '/admin (laptop)');
+    await assertNoAxeViolations(page, '/admin (laptop)');
+
+    await sidebar.getByRole('link', { name: /Reviews/i }).click();
+    await expect(page).toHaveURL(/\/admin\/reviews/);
+    await expect(page.getByRole('heading', { level: 1, name: /Review Moderation/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page, '/admin/reviews (laptop)');
+    await assertNoAxeViolations(page, '/admin/reviews (laptop)');
+  });
 });

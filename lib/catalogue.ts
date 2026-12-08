@@ -114,9 +114,37 @@ const getCachedHomeCategoryShowcases = unstable_cache(
 
     const slugs = activeCategories.map((c) => c.slug);
     const [grouped, photoPool] = await Promise.all([
-      Product.aggregate<{ _id: string; items: ProductRecord[] }>([
+      Product.aggregate<{ _id: string; items: (ProductRecord & { totalStock?: number })[] }>([
         { $match: { status: 'active', cat: { $in: slugs } } },
         { $sort: { sortOrder: 1, sold: -1, createdAt: -1 } },
+        {
+          $project: {
+            _id: 0,
+            id: 1,
+            handle: 1,
+            title: 1,
+            setting: 1,
+            cat: 1,
+            kind: 1,
+            base: 1,
+            compareAt: 1,
+            stones: 1,
+            photos: { $slice: ['$photos', 2] },
+            status: 1,
+            sortOrder: 1,
+            sold: 1,
+            createdAt: 1,
+            totalStock: {
+              $sum: {
+                $map: {
+                  input: { $ifNull: ['$variants', []] },
+                  as: 'v',
+                  in: { $ifNull: ['$$v.stock', 0] },
+                },
+              },
+            },
+          },
+        },
         { $group: { _id: '$cat', items: { $push: '$$ROOT' } } },
       ]),
       Product.find({ status: 'active', 'photos.0': { $exists: true } })
@@ -178,71 +206,169 @@ export interface CollectionQueryResult {
   totalPages: number;
 }
 
+export interface CollectionFilterOptions {
+  minPrice?: number;
+  maxPrice?: number;
+  inStock?: boolean;
+}
+
+export interface StoneFacet {
+  key: string;
+  label: string;
+  color: string;
+  count: number;
+}
+
+function buildBaseCollectionQuery(
+  handle: string,
+  activeCats: Array<{ slug: string; targetType?: string }>
+): Record<string, unknown> {
+  const query: Record<string, unknown> = { status: 'active' };
+  if (handle === 'sale') {
+    query.compareAt = { $exists: true, $ne: null };
+  } else if (handle !== 'all' && handle !== 'new-arrivals' && handle !== 'best-sellers') {
+    if (activeCats.some((c) => c.slug === handle && c.targetType !== 'page')) {
+      query.cat = handle;
+    } else {
+      const mappedKey = STONE_HANDLE_TO_KEY[handle] || handle.replace(/-/g, '');
+      query.stones = { $in: [handle, mappedKey] };
+    }
+  }
+  return query;
+}
+
+export async function getCollectionStoneFacets(rawHandle: string): Promise<StoneFacet[]> {
+  const handle = rawHandle.toLowerCase();
+  return unstable_cache(
+    async (): Promise<StoneFacet[]> => {
+      await connectDB();
+      await ensureCategories();
+      const activeCats = await getActiveCategories();
+      const baseQuery = buildBaseCollectionQuery(handle, activeCats);
+
+      const rows = await Product.aggregate<{ _id: string; count: number }>([
+        { $match: baseQuery },
+        { $unwind: '$stones' },
+        {
+          $group: {
+            _id: { $toLower: '$stones' },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { count: -1, _id: 1 } },
+        { $limit: 20 },
+      ]);
+
+      return rows
+        .filter((r) => Boolean(r._id && String(r._id).trim()))
+        .map((r) => {
+          const key = String(r._id).trim();
+          const compact = key.replace(/[\s_-]+/g, '');
+          const def =
+            STONES[key] ||
+            STONES[compact] ||
+            Object.values(STONES).find((s) => s.handle === key);
+          return {
+            key,
+            label: def?.name || key.charAt(0).toUpperCase() + key.slice(1).replace(/-/g, ' '),
+            color: def?.color || '#6E6E6E',
+            count: r.count,
+          };
+        });
+    },
+    ['collection-stone-facets', handle],
+    { tags: ['products', 'categories'], revalidate: 300 }
+  )();
+}
+
 export async function getCollectionProducts(
   rawHandle: string,
   stone?: string,
   sort = 'newest',
   page = 1,
-  limit = COLLECTION_PAGE_SIZE
+  limit = COLLECTION_PAGE_SIZE,
+  filters?: CollectionFilterOptions
 ): Promise<CollectionQueryResult> {
   const handle = rawHandle.toLowerCase();
   const safeStone = (stone || '').toLowerCase().trim();
   const safeSort = sort || 'newest';
   const safePage = Math.max(1, page);
   const safeLimit = Math.min(48, Math.max(1, limit));
+  const minPrice =
+    filters?.minPrice !== undefined && Number.isFinite(filters.minPrice) && filters.minPrice > 0
+      ? Math.floor(filters.minPrice)
+      : 0;
+  const maxPrice =
+    filters?.maxPrice !== undefined && Number.isFinite(filters.maxPrice) && filters.maxPrice > 0
+      ? Math.floor(filters.maxPrice)
+      : 0;
+  const inStockOnly = Boolean(filters?.inStock);
 
   const result = await unstable_cache(
     async (): Promise<CollectionQueryResult> => {
       await connectDB();
       await ensureCategories();
       const activeCats = await getActiveCategories();
-      const query: Record<string, unknown> = { status: 'active' };
+      const query = buildBaseCollectionQuery(handle, activeCats);
 
-      if (handle === 'sale') {
-        query.compareAt = { $exists: true, $ne: null };
-      } else if (handle !== 'all' && handle !== 'new-arrivals' && handle !== 'best-sellers') {
-          if (activeCats.some((c) => c.slug === handle && c.targetType !== 'page')) {
-            query.cat = handle;
-          } else {
-            const mappedKey = STONE_HANDLE_TO_KEY[handle] || handle.replace(/-/g, '');
-            query.stones = { $in: [handle, mappedKey] };
-          }
+      if (safeStone) {
+        const mappedSafe = STONE_HANDLE_TO_KEY[safeStone] || safeStone;
+        const stoneCond =
+          mappedSafe !== safeStone ? { $in: [safeStone, mappedSafe] } : safeStone;
+        if (query.stones) {
+          query.$and = [{ stones: query.stones }, { stones: stoneCond }];
+          delete query.stones;
+        } else {
+          query.stones = stoneCond;
         }
+      }
 
-        if (safeStone) {
-          if (query.stones) {
-            query.$and = [{ stones: query.stones }, { stones: safeStone }];
-            delete query.stones;
-          } else {
-            query.stones = safeStone;
-          }
-        }
+      if (minPrice > 0 || maxPrice > 0) {
+        const priceRange: Record<string, number> = {};
+        if (minPrice > 0) priceRange.$gte = minPrice;
+        if (maxPrice > 0) priceRange.$lte = maxPrice;
+        query.base = priceRange;
+      }
 
-        let sortOption: Record<string, 1 | -1> = { createdAt: -1 };
-        if (safeSort === 'price-asc') sortOption = { base: 1 };
-        else if (safeSort === 'price-desc') sortOption = { base: -1 };
-        else if (safeSort === 'best' || handle === 'best-sellers') sortOption = { sold: -1 };
+      if (inStockOnly) {
+        query['variants.stock'] = { $gt: 0 };
+      }
 
-        const [total, rawProducts, kinds] = await Promise.all([
-          Product.countDocuments(query),
-          Product.find(query)
-            .sort(sortOption)
-            .skip((safePage - 1) * safeLimit)
-            .limit(safeLimit)
-            .lean(),
-          loadKindsSafe(),
-        ]);
+      let sortOption: Record<string, 1 | -1> = { createdAt: -1 };
+      if (safeSort === 'price-asc') sortOption = { base: 1 };
+      else if (safeSort === 'price-desc') sortOption = { base: -1 };
+      else if (safeSort === 'best' || handle === 'best-sellers') sortOption = { sold: -1 };
 
-        const serialized = JSON.parse(JSON.stringify(rawProducts || [])) as ProductRecord[];
-        return {
-          products: attachKindInfo(serialized, kinds),
-          total,
-          page: safePage,
-          totalPages: Math.max(1, Math.ceil(total / safeLimit)),
-        };
-      },
-      ['collection-products', handle, safeStone, safeSort, String(safePage), String(safeLimit)],
-        { tags: ['products', 'categories', 'kinds'], revalidate: 300 }
+      const [total, rawProducts, kinds] = await Promise.all([
+        Product.countDocuments(query),
+        Product.find(query)
+          .sort(sortOption)
+          .skip((safePage - 1) * safeLimit)
+          .limit(safeLimit)
+          .lean(),
+        loadKindsSafe(),
+      ]);
+
+      const serialized = JSON.parse(JSON.stringify(rawProducts || [])) as ProductRecord[];
+      return {
+        products: attachKindInfo(serialized, kinds),
+        total,
+        page: safePage,
+        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+      };
+    },
+    [
+      'collection-products',
+      handle,
+      safeStone,
+      safeSort,
+      String(safePage),
+      String(safeLimit),
+      String(minPrice),
+      String(maxPrice),
+      inStockOnly ? '1' : '0',
+    ],
+    { tags: ['products', 'categories', 'kinds'], revalidate: 300 }
   )();
   return {
     ...result,

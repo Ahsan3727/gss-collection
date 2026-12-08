@@ -22,9 +22,11 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const q = (searchParams.get('q') || '').trim();
+    const mode = (searchParams.get('mode') || '').trim().toLowerCase();
+    const isSuggest = mode === 'suggest';
 
     if (!q || q.length < 2) {
-      return NextResponse.json({ query: q, results: [] });
+      return NextResponse.json({ query: q, count: 0, results: [] });
     }
 
     // Limit length to avoid denial of service
@@ -44,12 +46,30 @@ export async function GET(req: Request) {
       ],
     })
       .select('id handle title setting cat kind base compareAt stones photos status')
-      .limit(16)
+      .sort({ sold: -1, createdAt: -1 })
+      .limit(isSuggest ? 6 : 16)
       .lean();
 
     const serialized = JSON.parse(JSON.stringify(products)) as ProductRecord[];
-    const withKinds = await withKindInfo(serialized);
+    const withKinds = isSuggest ? serialized : await withKindInfo(serialized);
     const results = await withDealInfo(withKinds);
+
+    if (isSuggest) {
+      return NextResponse.json({
+        query: q,
+        count: results.length,
+        results: results.map((item) => ({
+          id: item.id,
+          handle: item.handle,
+          title: item.title,
+          base: item.base,
+          compareAt: item.compareAt,
+          photo: item.photos?.[0] || '',
+          stones: item.stones || [],
+          dealInfo: item.dealInfo || null,
+        })),
+      });
+    }
 
     return NextResponse.json({
       query: q,

@@ -73,10 +73,10 @@ export default function CartDrawer() {
   return (
     <Dialog.Root open={isDrawerOpen} onOpenChange={(open) => !open && closeDrawer()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm animate-fade-in" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-50 w-full max-w-md h-[100dvh] bg-white border-l border-line flex flex-col shadow-2xl focus:outline-none"
+          className="fixed inset-y-0 right-0 z-50 w-full max-w-md h-[100dvh] bg-white border-l border-line flex flex-col shadow-2xl animate-sheet-right focus:outline-none"
         >
           {/* Drawer Header */}
           <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
@@ -115,7 +115,9 @@ export default function CartDrawer() {
             )}
             <div className="w-full bg-neutral-200 h-1.5 rounded-full overflow-hidden">
               <div
-                className="bg-ink h-full transition-all duration-300"
+                className={`h-full transition-[width,background-color] duration-500 ease-luxury ${
+                  amountRemaining <= 0 ? 'bg-ok' : 'bg-ink'
+                }`}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -245,7 +247,7 @@ export default function CartDrawer() {
                 <Link
                   href="/checkout"
                   onClick={closeDrawer}
-                  className="w-full bg-ink text-white min-h-[48px] flex items-center justify-center text-xs uppercase tracking-[0.2em] font-medium hover:bg-neutral-800 transition"
+                  className="btn-sheen w-full bg-ink text-white min-h-[48px] flex items-center justify-center text-xs uppercase tracking-[0.2em] font-medium hover:bg-neutral-800 active:scale-[0.98] transition-all"
                 >
                   Proceed to Checkout →
                 </Link>

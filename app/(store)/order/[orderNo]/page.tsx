@@ -63,9 +63,16 @@ export default async function OrderConfirmationPage({
   return (
     <div className="max-w-3xl mx-auto px-4 md:px-6 py-10 md:py-16">
       <div className="text-center mb-8">
-        <div className="w-14 h-14 bg-emerald-50 text-ok rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-200">
+        <div className="w-16 h-16 bg-emerald-50 text-ok rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-200 animate-seal-ring shadow-sm">
           <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2.2"
+              strokeDasharray={36}
+              className="animate-check-draw"
+              d="M5 13l4 4L19 7"
+            />
           </svg>
         </div>
         <span className="text-xs font-semibold tracking-[0.2em] uppercase text-ok block mb-1">

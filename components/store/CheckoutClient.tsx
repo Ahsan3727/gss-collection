@@ -55,6 +55,7 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
   const [validatedData, setValidatedData] = useState<ValidatedCartResponse | null>(null);
   const [validating, setValidating] = useState(true);
   const [priceSyncNotice, setPriceSyncNotice] = useState('');
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
 
   const [discountCodeInput, setDiscountCodeInput] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState<AppliedDiscountState | null>(null);
@@ -366,6 +367,80 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
           ))}
         </div>
       )}
+
+      {/* Mobile Collapsible Order Summary Strip */}
+      <div className="lg:hidden mb-6 border border-line bg-ground">
+        <button
+          type="button"
+          onClick={() => setMobileSummaryOpen((prev) => !prev)}
+          aria-expanded={mobileSummaryOpen}
+          className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left"
+        >
+          <span className="text-xs uppercase tracking-[0.14em] font-semibold text-ink inline-flex items-center gap-2">
+            <span>
+              {mobileSummaryOpen ? 'Hide' : 'Show'} Order Summary ({items.length})
+            </span>
+            <span
+              aria-hidden="true"
+              className={`inline-block transition-transform duration-300 ease-luxury ${
+                mobileSummaryOpen ? 'rotate-180' : 'rotate-0'
+              }`}
+            >
+              ▾
+            </span>
+          </span>
+          <span className="text-base font-bold text-ink">{formatMoney(total)}</span>
+        </button>
+
+        <div className="accordion-grid" data-open={mobileSummaryOpen ? 'true' : 'false'}>
+          <div>
+            <div className="px-4 pb-4 pt-2 border-t border-line space-y-3 bg-white">
+              <div className="divide-y divide-line">
+                {items.map((item) => (
+                  <div
+                    key={`m-${item.productId}-${item.stone}-${item.size}`}
+                    className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-ink truncate">{item.title}</p>
+                      <p className="text-ink-2 capitalize">
+                        {item.stone} · Size{' '}
+                        {item.size === 'adj'
+                          ? 'Adjustable'
+                          : item.size === 'one'
+                          ? 'Single'
+                          : item.size}{' '}
+                        · Qty {item.qty}
+                      </p>
+                    </div>
+                    <span className="font-semibold text-ink shrink-0">
+                      {formatMoney(item.price * item.qty)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-2 border-t border-line space-y-1 text-xs">
+                <div className="flex justify-between text-ink-2">
+                  <span>Subtotal</span>
+                  <span className="font-semibold text-ink">{formatMoney(subtotal)}</span>
+                </div>
+                {discountDeduction > 0 && (
+                  <div className="flex justify-between text-ok">
+                    <span>Discount</span>
+                    <span>−{formatMoney(discountDeduction)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-ink-2">
+                  <span>Delivery</span>
+                  <span className="font-semibold text-ink">
+                    {finalShipping.price === 0 ? 'FREE' : formatMoney(finalShipping.price)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         <div className="lg:col-span-7 min-w-0 space-y-6">
@@ -694,13 +769,18 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
           </section>
         </div>
 
-        {/* Right Column: Order Review & Submit */}
-        <div className="lg:col-span-5 min-w-0 bg-ground border border-line p-5 sm:p-8 space-y-6">
+        {/* Right Column: Sticky Order Review & Submit */}
+        <div className="lg:col-span-5 lg:sticky lg:top-32 min-w-0 bg-ground border border-line p-5 sm:p-8 space-y-6">
           <h2 className="font-display text-2xl font-normal text-ink pb-4 border-b border-line">
             Your Selection ({items.length})
           </h2>
 
-          <div className="divide-y divide-line max-h-80 overflow-y-auto pr-1">
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Order items list"
+            className="divide-y divide-line max-h-80 overflow-y-auto pr-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          >
             {items.map((item) => (
               <div
                 key={`${item.productId}-${item.stone}-${item.size}`}
@@ -824,7 +904,7 @@ export default function CheckoutClient({ settings }: { settings: StoreSettingsDa
           <button
             type="submit"
             disabled={submitting || validating}
-            className="w-full bg-ink text-white min-h-[52px] px-4 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-neutral-800 transition disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
+            className="btn-sheen w-full bg-ink text-white min-h-[52px] px-4 text-xs uppercase tracking-[0.2em] font-semibold hover:bg-neutral-800 active:scale-[0.98] transition-all disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
           >
             {submitting && (
               <span

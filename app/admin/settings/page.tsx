@@ -19,8 +19,14 @@ export default async function AdminSettingsPage() {
         subtitle="Changes go live on the storefront immediately."
       />
 
-      <SettingsClient initialSettings={JSON.parse(JSON.stringify(settings)) as StoreSettingsData} />
-      <AdminCredentialsCard currentEmail={admin.email} />
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+        <div className="xl:col-span-8 min-w-0">
+          <SettingsClient initialSettings={JSON.parse(JSON.stringify(settings)) as StoreSettingsData} />
+        </div>
+        <div className="xl:col-span-4 xl:sticky xl:top-20 min-w-0">
+          <AdminCredentialsCard currentEmail={admin.email} />
+        </div>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import RecentlyViewed from '@/components/store/RecentlyViewed';
 import { useCart, type ValidatedLineInput } from '@/lib/cart-context';
 import { formatMoney } from '@/lib/money';
 
@@ -58,6 +59,11 @@ export default function CartPage() {
   const isFreeShipping = subtotal >= freeShippingThreshold || shippingFee === 0;
   const deliveryCharge = items.length === 0 ? 0 : isFreeShipping ? 0 : shippingFee;
   const total = subtotal + deliveryCharge;
+  const shippingProgressPct = Math.min(
+    100,
+    Math.round((subtotal / Math.max(1, freeShippingThreshold)) * 100)
+  );
+  const amountRemaining = Math.max(0, freeShippingThreshold - subtotal);
 
   return (
     <div className="max-w-site mx-auto px-4 md:px-6 py-10 md:py-16">
@@ -91,7 +97,30 @@ export default function CartPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12 items-start">
-          <div className="lg:col-span-2 divide-y divide-line border-t border-b border-line">
+          <div className="lg:col-span-2 space-y-5">
+            {/* Free Shipping Progress Banner */}
+            <div className="bg-ground border border-line p-4 text-xs">
+              {amountRemaining > 0 ? (
+                <p className="text-ink-2 mb-2">
+                  Add <span className="font-semibold text-ink">{formatMoney(amountRemaining)}</span> more to unlock{' '}
+                  <span className="font-semibold text-ink">Free Nationwide Delivery</span> across Pakistan.
+                </p>
+              ) : (
+                <p className="text-ok font-semibold mb-2">
+                  ✓ You qualify for Free Nationwide Delivery across Pakistan!
+                </p>
+              )}
+              <div className="w-full h-1.5 bg-neutral-200 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-[width,background-color] duration-500 ease-luxury ${
+                    amountRemaining <= 0 ? 'bg-ok' : 'bg-ink'
+                  }`}
+                  style={{ width: `${shippingProgressPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="divide-y divide-line border-t border-b border-line">
             {items.map((item) => (
               <div
                 key={`${item.productId}-${item.stone}-${item.size}`}
@@ -163,9 +192,10 @@ export default function CartPage() {
                 </div>
               </div>
             ))}
+            </div>
           </div>
 
-          <div className="bg-ground border border-line p-6 sm:p-8">
+          <div className="bg-ground border border-line p-6 sm:p-8 lg:sticky lg:top-32">
             <h2 className="font-display text-2xl font-normal mb-6">Order Summary</h2>
             <div className="space-y-3 text-sm pb-6 border-b border-line">
               <div className="flex justify-between">
@@ -192,7 +222,7 @@ export default function CartPage() {
 
             <Link
               href="/checkout"
-              className="flex w-full bg-ink text-white items-center justify-center min-h-[48px] text-xs font-semibold uppercase tracking-[0.2em] hover:bg-neutral-800 transition-colors"
+              className="btn-sheen flex w-full bg-ink text-white items-center justify-center min-h-[48px] text-xs font-semibold uppercase tracking-[0.2em] hover:bg-neutral-800 active:scale-[0.98] transition-all"
             >
               Proceed to Checkout
             </Link>
@@ -208,6 +238,8 @@ export default function CartPage() {
           </div>
         </div>
       )}
+
+      <RecentlyViewed />
     </div>
   );
 }
