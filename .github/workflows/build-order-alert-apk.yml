@@ -46,7 +46,7 @@ jobs:
       - name: Install Capacitor app dependencies
         run: npm ci
 
-      - name: Inject Firebase google-services.json (if configured in repo secrets)
+      - name: Verify Firebase google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
@@ -57,8 +57,10 @@ jobs:
           elif [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
             echo "Injected android/app/google-services.json from GOOGLE_SERVICES_JSON_B64 secret."
+          elif [ -s android/app/google-services.json ]; then
+            echo "Using repository android/app/google-services.json (Firebase FCM enabled)."
           else
-            echo "::warning::No GOOGLE_SERVICES_JSON secret set. APK will compile and work for foreground polling + local test alarm, but background FCM push requires Firebase google-services.json."
+            echo "::warning::No google-services.json found. APK will compile without background FCM push."
           fi
 
       - name: Build web bundle & sync Capacitor Android

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "808273216449",
+    "project_id": "gss-order-alert",
+    "storage_bucket": "gss-order-alert.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:808273216449:android:0443377020dba78a122540",
+        "android_client_info": {
+          "package_name": "com.gsscollection.orderalert"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD2QJQ636krQGsbRcSt-CePP72tuS78zrk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
