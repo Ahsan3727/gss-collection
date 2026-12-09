@@ -12,6 +12,7 @@ import { restoreStock } from '@/lib/stock';
 import { AdminOrderPatchSchema } from '@/lib/schemas';
 import { parseJsonBody } from '@/lib/http';
 import { clientIpFromRequest } from '@/lib/ratelimit';
+import { sendStopAlarmPush } from '@/lib/push';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminApi();
@@ -148,7 +149,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       });
     }
 
+    const newlyAcknowledged = !order.ownerAcknowledgedAt;
+    if (newlyAcknowledged) {
+      order.ownerAcknowledgedAt = new Date();
+      order.ownerAcknowledgedBy = auth.user.email;
+    }
+
     await order.save();
+
+    if (newlyAcknowledged) {
+      await sendStopAlarmPush(order.orderNo).catch(() => undefined);
+    }
 
     await logAdminAction(
       auth.user.email,

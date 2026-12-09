@@ -16,6 +16,8 @@ import { CreateOrderInputSchema } from '@/lib/schemas';
 import { normalizeWhatsAppNumber } from '@/lib/contact';
 import { clientIpFromRequest, rateLimit, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { reportError } from '@/lib/monitoring';
+import { sendOrderNotifications } from '@/lib/email';
+import { sendNewOrderPush } from '@/lib/push';
 import { parseJsonBody } from '@/lib/http';
 
 export async function POST(req: Request) {
@@ -339,6 +341,39 @@ export async function POST(req: Request) {
       revalidateTag('deals');
     }
     affectedHandles.forEach((handle) => revalidateTag(`product:${handle}`));
+
+    // Send owner email + customer email + Android APK high-priority push in parallel (never fails checkout)
+    await Promise.allSettled([
+      sendOrderNotifications(
+        {
+          orderNo: order.orderNo,
+          accessToken: order.accessToken,
+          items: verifiedItems,
+          subtotal,
+          dealSavings,
+          discount: discountAmount,
+          discountCode: appliedDiscountCode,
+          shipping: finalShipping.price,
+          shippingLabel: finalShipping.label,
+          total,
+          payMethod,
+          contact,
+          address,
+          note,
+          createdAt: order.createdAt,
+        },
+        settings
+      ),
+      sendNewOrderPush({
+        orderNo: order.orderNo,
+        total,
+        payMethod,
+        items: verifiedItems,
+        contact,
+        address,
+        createdAt: order.createdAt,
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,

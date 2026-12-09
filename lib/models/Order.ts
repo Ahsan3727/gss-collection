@@ -46,6 +46,8 @@ export interface IOrder extends Document {
   adminNotes: { at: Date; text: string }[];
   restocked: boolean;
   dealRestored?: boolean;
+  ownerAcknowledgedAt?: Date;
+  ownerAcknowledgedBy?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -118,6 +120,8 @@ const OrderSchema = new Schema<IOrder>(
     ],
     restocked: { type: Boolean, default: false },
     dealRestored: { type: Boolean, default: false },
+    ownerAcknowledgedAt: { type: Date, default: null, index: true },
+    ownerAcknowledgedBy: { type: String },
   },
   { timestamps: true }
 );

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+android/app/google-services.json
+*.jks
+*.keystore
+.env
+.env.local

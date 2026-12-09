@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { connectDB } from '@/lib/db';
 import { Message } from '@/lib/models/Message';
+import { getStoreSettings } from '@/lib/settings';
+import { sendInquiryNotification } from '@/lib/email';
 import { clientIpFromRequest, rateLimit, rateLimitExceededResponse } from '@/lib/ratelimit';
 import { parseJsonBody } from '@/lib/http';
 
@@ -35,6 +37,9 @@ export async function POST(req: Request) {
 
     await connectDB();
     await Message.create(parsed.data);
+
+    const settings = await getStoreSettings().catch(() => undefined);
+    await sendInquiryNotification(parsed.data, settings).catch(() => undefined);
 
     return NextResponse.json({ success: true, message: 'Your message has been received by our atelier.' });
   } catch (err: unknown) {
