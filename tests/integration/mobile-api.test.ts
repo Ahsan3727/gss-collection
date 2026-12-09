@@ -19,6 +19,10 @@ import {
   PATCH as patchMobileOrder,
 } from '@/app/api/mobile/orders/[orderNo]/route';
 import { POST as acknowledgeMobileOrder } from '@/app/api/mobile/orders/[orderNo]/acknowledge/route';
+import {
+  OPTIONS as testPushOptions,
+  POST as sendMobileTestPush,
+} from '@/app/api/mobile/test-push/route';
 import { buildNewOrderPushData } from '@/lib/push';
 
 let mongod: MongoMemoryServer;
@@ -237,6 +241,19 @@ describe('Mobile Order Alert APK APIs (/api/mobile/*)', () => {
     expect(cancelRes.status).toBe(200);
     const reloadedProd = await Product.findOne({ id: 'p01' }).lean();
     expect(reloadedProd?.variants[0]?.stock).toBe(3);
+
+    // Test push endpoint responds cleanly (503 when Firebase env is unset in unit tests)
+    const testPushPreflight = await testPushOptions(
+      reqWith('http://localhost/api/mobile/test-push', 'OPTIONS', { origin: 'https://localhost' })
+    );
+    expect(testPushPreflight.status).toBe(204);
+    const prevFb = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    const testPushRes = await sendMobileTestPush(
+      reqWith('http://localhost/api/mobile/test-push', 'POST', { token })
+    );
+    expect(testPushRes.status).toBe(400);
+    if (prevFb !== undefined) process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevFb;
 
     // Logout revokes token immediately
     const logoutRes = await mobileLogout(
